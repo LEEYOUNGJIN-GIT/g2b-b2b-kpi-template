@@ -1,0 +1,148 @@
+# G2B · B2B Weekly KPI Dashboard Template
+
+> **샘플 CSV 한 장 → 주간 KPI·실적 대시보드 HTML 자동 생성** — 표준 라이브러리만 쓰는 무의존(zero-dependency) 템플릿
+
+[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-2f5df5)](https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
+
+**라이브 데모(placeholder)** → <https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/>
+*(저장소 Settings → Pages → Branch `main` / folder `/docs` 를 활성화하면 바로 열립니다.)*
+
+---
+
+## 무엇을 해결하나요?
+
+공공(G2B)·B2B 주간 실적 보고는 매주 같은 일을 반복합니다.
+
+- 부서·권역마다 흩어진 엑셀을 붙이고, 목표 대비 실적과 예산 집행률을 다시 계산하고,
+  차트를 다시 그리고, 보고용 표를 다시 만듭니다.
+- 사람이 손으로 하니 **매주 다른 양식**, **계산 실수**, **이력 단절**이 생깁니다.
+
+이 템플릿은 **CSV 파일 하나만 갱신하면** 다음 산출물을 한 번에 만들어 줍니다.
+
+| 산출물 | 내용 |
+|---|---|
+| **요약 카드 6종** | 총 매출·달성률·수량 달성률·예산 집행률·평균 OTD·기말 재고 |
+| **차트 2종** | 주차별 목표 vs 실적 막대 차트, 권역별 달성률 가로 막대(100% 기준선) |
+| **비교표 2종** | 권역별 비교(주간 추이 스파크라인 포함), 주차별 상세(합계 행 포함) |
+| **단일 HTML** | 외부 CSS·JS·폰트 요청 0건. 그대로 이메일·NAS·GitHub Pages에 올릴 수 있음 |
+
+---
+
+## 3단계 사용법
+
+```bash
+# 1) 샘플 데이터를 우리 데이터로 교체 (컬럼 유지, data/sample_kpi.csv 형식)
+#    → data/our_kpi_2026_w52.csv
+
+# 2) 대시보드 생성 (표준 라이브러리만 사용 — pip install 없음)
+python3 scripts/generate_report.py \
+  --input data/our_kpi_2026_w52.csv \
+  --output docs/index.html
+
+# 3) 결과 확인 — docs/index.html 을 브라우저로 열거나 커밋·푸시
+open docs/index.html        # Windows: start docs\index.html
+```
+
+기본값으로 그냥 실행하면 `data/sample_kpi.csv` → `docs/index.html` 로 생성됩니다.
+
+```bash
+python3 scripts/generate_report.py     # 샘플 데이터로 즉시 실행
+```
+
+---
+
+## 아키텍처
+
+```text
+                    ┌─────────────────────────────────────────────┐
+                    │            데이터 원천 (교체 가능)            │
+                    │  · 엑셀 → CSV 내보내기                       │
+                    │  · ERP / 회계 시스템 export                  │
+                    │  · 공공데이터포털 OpenAPI (나라장터 등)        │
+                    └──────────────────────┬──────────────────────┘
+                                           │  data/*.csv
+                                           ▼
+   config (제목·기간)  ──────────────► ┌──────────────────────────────┐
+                                       │  scripts/generate_report.py  │
+                                       │  ① load_rows  (검증·파싱)     │
+                                       │  ② aggregate  (주차·권역 집계) │
+                                       │  ③ render_html (SVG 차트 생성) │
+                                       └──────────────┬───────────────┘
+                                                      │  docs/index.html
+                                                      ▼
+                          ┌───────────────────────────────────────────┐
+                          │  정적 HTML 대시보드 (요청 0건, 자립형)       │
+                          │  GitHub Pages · 사내 웹서버 · 이메일 첨부     │
+                          └───────────────────────────────────────────┘
+```
+
+- **입력**: CSV (UTF-8) — `data/sample_kpi.csv` 스키마 참조
+- **처리**: Python 3.10+ 표준 라이브러리만 (`csv`, `argparse`, `html`, `math`, `pathlib`)
+- **출력**: `docs/index.html` — 인라인 CSS + 인라인 SVG, 외부 리소스 없음
+
+---
+
+## 데이터 스키마 (`data/sample_kpi.csv`)
+
+| 컬럼 | 형식 | 설명 | 예시 |
+|---|---|---|---|
+| `week` | 문자열 | 주차 라벨 | `W41` |
+| `week_start` | 날짜 | 주 시작일 (월요일) | `2026-10-05` |
+| `region` | 문자열 | 권역 | `수도권` |
+| `channel` | 문자열 | 판매 채널 | `온라인` |
+| `revenue_target_krw` | 정수 | 매출 목표(원) | `39740000` |
+| `revenue_actual_krw` | 정수 | 매출 실적(원) | `38590000` |
+| `units_target` | 정수 | 판매 수량 목표 | `662` |
+| `units_sold` | 정수 | 판매 수량 실적 | `729` |
+| `inventory_end_units` | 정수 | 기말 재고(개) | `1700` |
+| `budget_planned_krw` | 정수 | 예산 계획(원) | `6360000` |
+| `budget_spent_krw` | 정수 | 예산 집행(원) | `5640000` |
+| `on_time_delivery_pct` | 실수 | 정시 납품률(%) | `91.9` |
+
+- 샘플 파일은 **12주 × 4개 권역 = 48행**의 **합성(synthetic) 데이터**입니다.
+  실제 회사·개인·거래처의 매출·세금·계좌 정보는 포함되어 있지 않습니다.
+- 입력 CSV의 컬럼이 빠졌거나 숫자가 아니면 **몇 행 몇 열이 문제인지**를 stderr에 출력하고 종료코드 `2`로 끝납니다.
+
+---
+
+## 프로젝트 구조
+
+```text
+g2b-b2b-kpi-template/
+├── data/
+│   └── sample_kpi.csv            # 합성 샘플 데이터 (12주 × 4권역)
+├── scripts/
+│   └── generate_report.py        # CSV → docs/index.html (stdlib only)
+├── docs/
+│   └── index.html                # 생성된 대시보드 (GitHub Pages 루트)
+├── .gitignore
+└── README.md
+```
+
+---
+
+## 커스터마이징 범위 (B2B · G2B 프로젝트)
+
+이 템플릿은 **코어가 단일 파이썬 파일**이라 고객사 환경에 맞춘 수주형 확장이 쉽습니다.
+
+| 구분 | 확장 내용 | 소요 난이도 |
+|---|---|---|
+| **데이터 연동** | 나라장터·기업마당·공공데이터포털 OpenAPI 수집 스크립트 + 주 1회 스케줄러 | 중 |
+| **KPI 정의** | 우리 회사/기관의 KPI(수주율, 납기 준수율, 예산 집행률, 인건비 등)로 컬럼 교체·지표 추가 | 하 |
+| **목표 관리** | 권역·월별 목표 테이블(`targets.csv`)과 실적 자동 매칭 | 중 |
+| **보고 자동화** | PDF 인쇄용 스타일, Slack·메일 주간 보고 발송, 이력 아카이브 | 중 |
+| **배포 형태** | GitHub Pages / 사내 정적 웹서버 / 폐쇄망 폴더 공유(HTML 파일 자체 완결) | 하 |
+| **보안·권한** | 데이터 마스킹(금액 구간화), 고객사 계정·연결 저장소 분리, 구조화 로그 | 중 |
+| **다국어** | 한국어/영어 라벨 병기, 통화·날짜 로케일 전환 | 하 |
+
+**적용 예시**: 지자체·공공기관 주간 실적 보고, 유통·제조 권역별 판매 KPI,
+중소기업 주간 매출·예산 대시보드, 수주(입찰) 파이프라인 요약 등.
+
+---
+
+## 라이선스 / 주의
+
+- 샘플 데이터는 전부 합성이며, 실존 인물·기업·계좌·세금 정보를 담고 있지 않습니다.
+- 표준 라이브러리만 사용하므로 상업적 활용·수정·재배포에 제약이 없습니다.

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주간 KPI·실적 대시보드 — 샘플 리포트</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f7fb;color:#101828;line-height:1.5}
+.top{background:linear-gradient(135deg,#0b1a3a 0%,#16337a 60%,#2f5df5 100%);color:#fff;padding:32px 0 28px}
+.wrap{width:min(1140px,92vw);margin:0 auto}
+.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#a9c1ff;font-weight:600}
+.top h1{margin:0;font-size:28px;letter-spacing:-.01em}
+.top .sub{margin:8px 0 0;color:#c9d7ff;font-size:14px}
+main{padding:24px 0 48px;display:flex;flex-direction:column;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.card .label{margin:0;font-size:12px;color:#667085;font-weight:600}
+.card .value{margin:6px 0 2px;font-size:24px;font-weight:700;letter-spacing:-.02em}
+.card .sub{margin:0;font-size:12px;color:#667085}
+.pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle}
+.pill.good{background:#e7f6ee;color:#067647}
+.pill.warn{background:#fef4e6;color:#b54708}
+.pill.bad{background:#fdecea;color:#b42318}
+.panel{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.panel h2{margin:0 0 12px;font-size:16px;letter-spacing:-.01em}
+.note{margin:10px 0 0;font-size:12px;color:#667085}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid #eaecf0;text-align:right;white-space:nowrap}
+th{font-size:12px;color:#667085;font-weight:600;background:#f9fafb}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover{background:#f8faff}
+tfoot td{font-weight:700;border-top:2px solid #d0d5dd;border-bottom:none;background:#f9fafb}
+.num-good{color:#067647;font-weight:600}
+.num-warn{color:#b54708;font-weight:600}
+.num-bad{color:#b42318;font-weight:700}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:13px}
+.kv dt{color:#667085}
+.kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+footer{margin-top:4px;color:#667085;font-size:12px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:#eef2ff;color:#3538cd;font-size:11px;font-weight:600}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">G2B · B2B Weekly KPI Template</p>
+    <h1>주간 KPI·실적 대시보드</h1>
+    <p class="sub">W41 ~ W52 · 12주 · 4개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
+  </div>
+</header>
+<main class="wrap">
+
+    <section class="cards">
+      <div class="card"><p class="label">총 매출 실적</p><p class="value">14.7억 원</p><p class="sub">목표 14.6억 원</p></div>
+      <div class="card"><p class="label">매출 달성률</p><p class="value">100.7%</p><p class="sub">목표 대비 실적<span class="pill good">100.7%</span></p></div>
+      <div class="card"><p class="label">수량 달성률</p><p class="value">104.0%</p><p class="sub">25,338 / 24,359 units</p></div>
+      <div class="card"><p class="label">예산 집행률</p><p class="value">99.2%</p><p class="sub">2.3억 원 / 2.3억 원</p></div>
+      <div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">93.3%</p><p class="sub">권역별 단순 평균</p></div>
+      <div class="card"><p class="label">기말 재고</p><p class="value">5,243</p><p class="sub">최종 주차 합계 (units)</p></div>
+    </section>
+  <section class="panel">
+    <h2>주차별 매출 — 목표 vs 실적</h2>
+    <svg viewBox="0 0 960 340" width="100%" role="img" aria-label="주차별 매출 목표 대비 실적 막대 차트" xmlns="http://www.w3.org/2000/svg"><line x1="72" y1="300.0" x2="944" y2="300.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="304.0" text-anchor="end" font-size="11" fill="#667085">0</text><line x1="72" y1="235.0" x2="944" y2="235.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="239.0" text-anchor="end" font-size="11" fill="#667085">3750만</text><line x1="72" y1="170.0" x2="944" y2="170.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="174.0" text-anchor="end" font-size="11" fill="#667085">7500만</text><line x1="72" y1="105.0" x2="944" y2="105.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="109.0" text-anchor="end" font-size="11" fill="#667085">1.125억</text><line x1="72" y1="40.0" x2="944" y2="40.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="44.0" text-anchor="end" font-size="11" fill="#667085">1.5억</text><rect x="85.0" y="101.4" width="21.4" height="198.6" rx="3" fill="#2f5df5"/><rect x="110.3" y="115.2" width="21.4" height="184.8" rx="3" fill="#12b76a"/><text x="108.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W41</text><rect x="157.6" y="99.1" width="21.4" height="200.9" rx="3" fill="#2f5df5"/><rect x="183.0" y="112.1" width="21.4" height="187.9" rx="3" fill="#12b76a"/><text x="181.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W42</text><rect x="230.3" y="98.3" width="21.4" height="201.7" rx="3" fill="#2f5df5"/><rect x="255.7" y="99.4" width="21.4" height="200.6" rx="3" fill="#12b76a"/><text x="253.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W43</text><rect x="303.0" y="94.6" width="21.4" height="205.4" rx="3" fill="#2f5df5"/><rect x="328.3" y="107.9" width="21.4" height="192.1" rx="3" fill="#12b76a"/><text x="326.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W44</text><rect x="375.6" y="91.4" width="21.4" height="208.6" rx="3" fill="#2f5df5"/><rect x="401.0" y="93.2" width="21.4" height="206.8" rx="3" fill="#12b76a"/><text x="399.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W45</text><rect x="448.3" y="91.0" width="21.4" height="209.0" rx="3" fill="#2f5df5"/><rect x="473.7" y="87.1" width="21.4" height="212.9" rx="3" fill="#12b76a"/><text x="471.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W46</text><rect x="521.0" y="88.1" width="21.4" height="211.9" rx="3" fill="#2f5df5"/><rect x="546.3" y="89.6" width="21.4" height="210.4" rx="3" fill="#12b76a"/><text x="544.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W47</text><rect x="593.6" y="83.9" width="21.4" height="216.1" rx="3" fill="#2f5df5"/><rect x="619.0" y="79.3" width="21.4" height="220.7" rx="3" fill="#12b76a"/><text x="617.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W48</text><rect x="666.3" y="82.1" width="21.4" height="217.9" rx="3" fill="#2f5df5"/><rect x="691.7" y="71.4" width="21.4" height="228.6" rx="3" fill="#12b76a"/><text x="689.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W49</text><rect x="739.0" y="81.3" width="21.4" height="218.7" rx="3" fill="#2f5df5"/><rect x="764.3" y="74.9" width="21.4" height="225.1" rx="3" fill="#12b76a"/><text x="762.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W50</text><rect x="811.6" y="77.8" width="21.4" height="222.2" rx="3" fill="#2f5df5"/><rect x="837.0" y="56.2" width="21.4" height="243.8" rx="3" fill="#12b76a"/><text x="835.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W51</text><rect x="884.3" y="77.6" width="21.4" height="222.4" rx="3" fill="#2f5df5"/><rect x="909.7" y="62.8" width="21.4" height="237.2" rx="3" fill="#12b76a"/><text x="907.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W52</text><rect x="72" y="10" width="12" height="12" rx="2" fill="#2f5df5"/><text x="90" y="20" font-size="12" fill="#344054">목표</text><rect x="130" y="10" width="12" height="12" rx="2" fill="#12b76a"/><text x="148" y="20" font-size="12" fill="#344054">실적</text></svg>
+    <p class="note">단위: 원(축약 표기). 파랑 = 목표, 초록 = 실적.</p>
+  </section>
+  <div class="grid2">
+    <section class="panel">
+      <h2>권역별 매출 달성률</h2>
+      <svg viewBox="0 0 560 216" width="100%" role="img" aria-label="권역별 매출 달성률" xmlns="http://www.w3.org/2000/svg"><line x1="96.0" y1="16" x2="96.0" y2="188" stroke="#d0d5dd" stroke-width="1"/><text x="96.0" y="204" text-anchor="middle" font-size="11" fill="#667085">0%</text><line x1="264.3" y1="16" x2="264.3" y2="188" stroke="#d0d5dd" stroke-width="1"/><text x="264.3" y="204" text-anchor="middle" font-size="11" fill="#667085">50%</text><line x1="432.7" y1="16" x2="432.7" y2="188" stroke="#d0d5dd" stroke-width="1" stroke-dasharray="4 4"/><text x="432.7" y="204" text-anchor="middle" font-size="11" fill="#667085">100%</text><line x1="500.0" y1="16" x2="500.0" y2="188" stroke="#d0d5dd" stroke-width="1"/><text x="500.0" y="204" text-anchor="middle" font-size="11" fill="#667085">120.0%</text><text x="86" y="42" text-anchor="end" font-size="13" fill="#344054">수도권</text><rect x="96" y="28" width="357.0" height="22" rx="4" fill="#12b76a"/><text x="461.0" y="44" font-size="12" font-weight="600" fill="#344054">106.0%</text><text x="86" y="84" text-anchor="end" font-size="13" fill="#344054">영남권</text><rect x="96" y="70" width="349.0" height="22" rx="4" fill="#12b76a"/><text x="453.0" y="86" font-size="12" font-weight="600" fill="#344054">103.7%</text><text x="86" y="126" text-anchor="end" font-size="13" fill="#344054">충청권</text><rect x="96" y="112" width="321.1" height="22" rx="4" fill="#f79009"/><text x="425.1" y="128" font-size="12" font-weight="600" fill="#344054">95.4%</text><text x="86" y="168" text-anchor="end" font-size="13" fill="#344054">호남권</text><rect x="96" y="154" width="311.7" height="22" rx="4" fill="#f04438"/><text x="415.7" y="170" font-size="12" font-weight="600" fill="#344054">92.6%</text></svg>
+      <p class="note">점선 = 100% 기준선. 초록 ≥100% · 주황 95~100% · 빨강 &lt;95%.</p>
+    </section>
+    <section class="panel">
+      <h2>주요 지표 요약</h2>
+      <dl class="kv"><dt>분석 기간</dt><dd>W41 ~ W52 (12주)</dd><dt>권역 수</dt><dd>4개</dd><dt>총 매출 목표</dt><dd>1,461,600,000원</dd><dt>총 매출 실적</dt><dd>1,471,680,000원</dd><dt>목표 대비 차액</dt><dd>+10,080,000원</dd><dt>예산 집행 잔액</dt><dd>1,980,000원</dd><dt>평균 OTD</dt><dd>93.3%</dd></dl>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>권역별 비교</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>권역</th><th>채널</th><th>매출 목표</th><th>매출 실적</th>
+          <th>매출 달성률</th><th>수량 달성률</th><th>예산 집행률</th><th>평균 OTD</th><th>주간 달성률 추이</th>
+        </tr></thead>
+        <tbody><tr><td><strong>수도권</strong></td><td>온라인</td><td>509,200,000원</td><td>539,930,000원</td><td class="num-good">106.0%</td><td class="num-good">109.2%</td><td class="num-good">100.9%</td><td>94.8%</td><td><svg viewBox="0 0 120 30" width="120" height="30" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="주간 달성률 추이"><line x1="2" y1="21.1" x2="118" y2="21.1" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 2"/><polyline points="3.0,24.2 13.4,22.8 23.7,17.3 34.1,23.1 44.5,13.1 54.8,14.4 65.2,18.2 75.5,13.6 85.9,8.7 96.3,8.7 106.6,8.2 117.0,5.8" fill="none" stroke="#2f5df5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></td></tr><tr><td><strong>영남권</strong></td><td>직판</td><td>372,670,000원</td><td>386,300,000원</td><td class="num-good">103.7%</td><td class="num-good">105.2%</td><td class="num-warn">97.2%</td><td>93.1%</td><td><svg viewBox="0 0 120 30" width="120" height="30" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="주간 달성률 추이"><line x1="2" y1="18.2" x2="118" y2="18.2" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 2"/><polyline points="3.0,24.2 13.4,21.0 23.7,12.5 34.1,21.8 44.5,18.4 54.8,8.1 65.2,18.5 75.5,16.6 85.9,12.8 96.3,13.7 106.6,8.2 117.0,5.8" fill="none" stroke="#2f5df5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></td></tr><tr><td><strong>충청권</strong></td><td>대리점</td><td>314,470,000원</td><td>299,900,000원</td><td class="num-warn">95.4%</td><td class="num-good">101.1%</td><td class="num-good">100.1%</td><td>94.3%</td><td><svg viewBox="0 0 120 30" width="120" height="30" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="주간 달성률 추이"><line x1="2" y1="12.3" x2="118" y2="12.3" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 2"/><polyline points="3.0,17.9 13.4,24.2 23.7,18.0 34.1,21.9 44.5,18.5 54.8,16.9 65.2,9.4 75.5,15.4 85.9,16.4 96.3,16.4 106.6,5.8 117.0,14.8" fill="none" stroke="#2f5df5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></td></tr><tr><td><strong>호남권</strong></td><td>온라인</td><td>265,260,000원</td><td>245,550,000원</td><td class="num-bad">92.6%</td><td class="num-warn">95.9%</td><td class="num-warn">97.3%</td><td>90.8%</td><td><svg viewBox="0 0 120 30" width="120" height="30" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="주간 달성률 추이"><line x1="2" y1="10.3" x2="118" y2="10.3" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 2"/><polyline points="3.0,24.2 13.4,20.8 23.7,20.2 34.1,22.2 44.5,19.3 54.8,21.0 65.2,22.0 75.5,10.2 85.9,8.8 96.3,17.4 106.6,5.8 117.0,17.0" fill="none" stroke="#2f5df5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></td></tr></tbody>
+      </table>
+    </div>
+    <p class="note">스파크라인 점선 = 100% 기준선. 모든 수치는 샘플(합성) 데이터입니다.</p>
+  </section>
+  <section class="panel">
+    <h2>주차별 상세</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>주차</th><th>시작일</th><th>매출 목표</th><th>매출 실적</th><th>달성률</th>
+          <th>수량 (실적 / 목표)</th><th>기말 재고</th><th>예산 집행률</th><th>OTD</th>
+        </tr></thead>
+        <tbody><tr><td><strong>W41</strong></td><td>2026-10-05</td><td>114,580,000원</td><td>106,620,000원</td><td class="num-bad">93.1%</td><td>1,915 / 1,909</td><td>4,547</td><td class="num-warn">95.7%</td><td>93.3%</td></tr><tr><td><strong>W42</strong></td><td>2026-10-12</td><td>115,880,000원</td><td>108,420,000원</td><td class="num-bad">93.6%</td><td>1,843 / 1,931</td><td>3,937</td><td class="num-good">104.3%</td><td>94.5%</td></tr><tr><td><strong>W43</strong></td><td>2026-10-19</td><td>116,360,000원</td><td>115,750,000원</td><td class="num-warn">99.5%</td><td>2,074 / 1,939</td><td>4,290</td><td class="num-warn">95.7%</td><td>92.0%</td></tr><tr><td><strong>W44</strong></td><td>2026-10-26</td><td>118,510,000원</td><td>110,830,000원</td><td class="num-bad">93.5%</td><td>1,970 / 1,975</td><td>4,209</td><td class="num-good">107.5%</td><td>93.7%</td></tr><tr><td><strong>W45</strong></td><td>2026-11-02</td><td>120,320,000원</td><td>119,330,000원</td><td class="num-warn">99.2%</td><td>2,011 / 2,005</td><td>5,049</td><td class="num-bad">94.0%</td><td>93.2%</td></tr><tr><td><strong>W46</strong></td><td>2026-11-09</td><td>120,560,000원</td><td>122,830,000원</td><td class="num-good">101.9%</td><td>2,211 / 2,009</td><td>4,031</td><td class="num-good">102.9%</td><td>93.6%</td></tr><tr><td><strong>W47</strong></td><td>2026-11-16</td><td>122,270,000원</td><td>121,390,000원</td><td class="num-warn">99.3%</td><td>2,062 / 2,038</td><td>4,750</td><td class="num-warn">97.0%</td><td>93.4%</td></tr><tr><td><strong>W48</strong></td><td>2026-11-23</td><td>124,680,000원</td><td>127,300,000원</td><td class="num-good">102.1%</td><td>2,302 / 2,078</td><td>4,498</td><td class="num-good">100.5%</td><td>91.2%</td></tr><tr><td><strong>W49</strong></td><td>2026-11-30</td><td>125,740,000원</td><td>131,860,000원</td><td class="num-good">104.9%</td><td>2,261 / 2,096</td><td>4,658</td><td class="num-warn">99.3%</td><td>92.0%</td></tr><tr><td><strong>W50</strong></td><td>2026-12-07</td><td>126,190,000원</td><td>129,870,000원</td><td class="num-good">102.9%</td><td>2,218 / 2,103</td><td>4,802</td><td class="num-warn">98.4%</td><td>94.6%</td></tr><tr><td><strong>W51</strong></td><td>2026-12-14</td><td>128,220,000원</td><td>140,630,000원</td><td class="num-good">109.7%</td><td>2,307 / 2,137</td><td>5,497</td><td class="num-good">101.8%</td><td>93.4%</td></tr><tr><td><strong>W52</strong></td><td>2026-12-21</td><td>128,290,000원</td><td>136,850,000원</td><td class="num-good">106.7%</td><td>2,164 / 2,139</td><td>5,243</td><td class="num-bad">92.9%</td><td>94.3%</td></tr></tbody>
+        <tfoot><tr><td><strong>합계</strong></td><td>—</td><td>1,461,600,000원</td><td>1,471,680,000원</td><td class="num-good">100.7%</td><td>25,338 / 24,359</td><td>5,243</td><td class="num-warn">99.2%</td><td>93.3%</td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+  <footer>
+    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다.</p>
+  </footer>
+</main>
+</body>
+</html>
