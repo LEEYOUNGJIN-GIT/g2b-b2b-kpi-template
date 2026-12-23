@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용).
+"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.3.
 
 `data/sample_kpi.csv` 를 읽어 `docs/index.html` 대시보드를 생성한다.
 외부 패키지·네트워크 접근 없이 동작한다.
+
+v0.3 추가
+  · 권역 필터 칩(전체/권역별) — 선택 권역만으로 카드·차트·표를 다시 집계
+  · WoW(전주 대비) 델타 배지 — 전주 대비 매출 증감률 카드 + 주차별 달성률 변화(%p)
+  · 브라우저 내 CSV 파일 선택/드래그&드롭 — 같은 컬럼의 CSV를 고르면
+    업로드 없이 그 자리에서 카드·SVG 차트·표를 다시 그린다 (100% 클라이언트, 요청 0건)
 
 사용 예:
     python3 scripts/generate_report.py
@@ -13,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import json
 import math
 import sys
 from collections import defaultdict
@@ -124,6 +131,17 @@ def aggregate(rows: list[dict]) -> dict:
             "otd": sum(r["on_time_delivery_pct"] for r in rs) / len(rs),
         })
 
+    # WoW (전주 대비) 델타: 달성률 변화(%p)와 매출 증감률(%)
+    for i, w in enumerate(weekly):
+        w["ach"] = pct(w["actual"], w["target"])
+        if i == 0:
+            w["wow_pp"] = None
+            w["wow_actual_pct"] = None
+        else:
+            prev = weekly[i - 1]
+            w["wow_pp"] = w["ach"] - prev["ach"]
+            w["wow_actual_pct"] = pct(w["actual"] - prev["actual"], prev["actual"])
+
     regions = []
     for name in sorted(region_src, key=lambda n: -sum(x["revenue_actual_krw"] for x in region_src[n])):
         rs = region_src[name]
@@ -159,7 +177,8 @@ def aggregate(rows: list[dict]) -> dict:
     return {"weekly": weekly, "regions": regions, "totals": totals,
             "n_weeks": len(ordered_weeks), "n_regions": len(regions),
             "first_week": ordered_weeks[0] if ordered_weeks else "",
-            "last_week": ordered_weeks[-1] if ordered_weeks else ""}
+            "last_week": ordered_weeks[-1] if ordered_weeks else "",
+            "last_actual_wow_pct": weekly[-1]["wow_actual_pct"] if weekly else None}
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +351,11 @@ main{padding:24px 0 48px;display:flex;flex-direction:column;gap:16px}
 .pill.good{background:#e7f6ee;color:#067647}
 .pill.warn{background:#fef4e6;color:#b54708}
 .pill.bad{background:#fdecea;color:#b42318}
+.pill.neutral{background:#eef2f7;color:#475467}
+.wow{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.wow.up{background:#e7f6ee;color:#067647}
+.wow.down{background:#fdecea;color:#b42318}
+.wow.flat{background:#f2f4f7;color:#667085}
 .panel{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .panel h2{margin:0 0 12px;font-size:16px;letter-spacing:-.01em}
 .note{margin:10px 0 0;font-size:12px;color:#667085}
@@ -352,6 +376,469 @@ tfoot td{font-weight:700;border-top:2px solid #d0d5dd;border-bottom:none;backgro
 .kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 footer{margin-top:4px;color:#667085;font-size:12px}
 .tag{display:inline-block;padding:2px 8px;border-radius:6px;background:#eef2ff;color:#3538cd;font-size:11px;font-weight:600}
+.toolbar{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:14px 18px;box-shadow:0 1px 2px rgba(16,24,40,.04);display:flex;flex-direction:column;gap:10px}
+.row-flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tb-label{font-size:12px;font-weight:700;color:#667085;margin-right:4px}
+.chip{border:1px solid #d0d5dd;background:#fff;color:#344054;border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+.chip:hover{border-color:#2f5df5;color:#2f5df5}
+.chip.active{background:#2f5df5;border-color:#2f5df5;color:#fff}
+.dropzone{margin-left:auto;display:flex;align-items:center;gap:8px;border:1.5px dashed #98a2b3;border-radius:12px;padding:6px 12px;font-size:12.5px;color:#475467;background:#f8faff;transition:background .15s,border-color .15s}
+.dropzone.drag{border-color:#2f5df5;background:#eef3ff}
+.dropzone button,.btn{border:1px solid #2f5df5;background:#2f5df5;color:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:#344054;border-color:#d0d5dd}
+.btn:hover{filter:brightness(1.05)}
+.status{margin:0;font-size:12px;color:#667085}
+.status.err{color:#b42318;font-weight:600}
+.status.ok{color:#067647;font-weight:600}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+"""
+
+REPORT_JS = r"""
+(function () {
+  "use strict";
+  var REQUIRED = ["week","week_start","region","channel","revenue_target_krw","revenue_actual_krw",
+    "units_target","units_sold","inventory_end_units","budget_planned_krw","budget_spent_krw","on_time_delivery_pct"];
+  var INT_COLS = ["revenue_target_krw","revenue_actual_krw","units_target","units_sold",
+    "inventory_end_units","budget_planned_krw","budget_spent_krw"];
+  var FLOAT_COLS = ["on_time_delivery_pct"];
+  var BLUE = "#2f5df5", GREEN = "#12b76a", AMBER = "#f79009", RED = "#f04438";
+
+  var initialRows = JSON.parse(document.getElementById("initialRows").textContent);
+  var state = { rows: initialRows, region: "all", dataset: "샘플(합성) 데이터" };
+
+  function esc(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function pct(num, den) { return den ? num / den * 100.0 : 0.0; }
+  function fmtWonCompact(n) {
+    var sign = n < 0 ? "-" : ""; n = Math.abs(n);
+    if (n >= 100000000) return sign + (n / 100000000).toFixed(1) + "억 원";
+    if (n >= 10000) return sign + Math.round(n / 10000).toLocaleString("ko-KR") + "만 원";
+    return sign + Math.round(n).toLocaleString("ko-KR") + "원";
+  }
+  function fmtWonFull(n) { return Math.round(n).toLocaleString("ko-KR") + "원"; }
+  function fmtAxisWon(v) {
+    if (v === 0) return "0";
+    if (v >= 100000000) return (v / 100000000) + "억";
+    if (v >= 10000) return (v / 10000) + "만";
+    return String(v);
+  }
+  function niceMax(v) {
+    if (v <= 0) return 1.0;
+    var exp = Math.floor(Math.log10(v));
+    var base = Math.pow(10, exp);
+    var muls = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    for (var i = 0; i < muls.length; i++) {
+      if (v <= muls[i] * base) return muls[i] * base;
+    }
+    return 10 * base;
+  }
+  function toneFor(v) { return v >= 100 ? "good" : (v >= 95 ? "warn" : "bad"); }
+  function badge(v) { return '<span class="pill ' + toneFor(v) + '">' + v.toFixed(1) + '%</span>'; }
+  function cellTone(v) {
+    var cls = {good: "num-good", warn: "num-warn", bad: "num-bad"}[toneFor(v)];
+    return '<td class="' + cls + '">' + v.toFixed(1) + '%</td>';
+  }
+  function wowBadge(pp) {
+    if (pp === null || pp === undefined) return '<span class="wow flat">—</span>';
+    var cls = pp > 0.05 ? "up" : (pp < -0.05 ? "down" : "flat");
+    var arrow = pp > 0.05 ? "▲" : (pp < -0.05 ? "▼" : "■");
+    var sign = pp > 0 ? "+" : "";
+    return '<span class="wow ' + cls + '">' + arrow + " " + sign + pp.toFixed(1) + "%p</span>";
+  }
+
+  // ---------- CSV 파싱 (RFC 4180 인용부호 지원) ----------
+  function parseCsv(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var rows = [], row = [], field = "", inQ = false, i = 0, c;
+    while (i < text.length) {
+      c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"') { inQ = true; i++; continue; }
+      if (c === ",") { row.push(field); field = ""; i++; continue; }
+      if (c === "\r") { i++; continue; }
+      if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
+      field += c; i++;
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r.length === 1 && r[0].trim() !== ""); });
+  }
+
+  function rowsFromCsv(text) {
+    var table = parseCsv(text);
+    if (table.length < 2) throw new Error("CSV에 헤더와 데이터 행이 필요합니다.");
+    var header = table[0].map(function (h) { return h.trim(); });
+    var missing = REQUIRED.filter(function (c) { return header.indexOf(c) === -1; });
+    if (missing.length) throw new Error("필수 컬럼 누락: " + missing.join(", "));
+    var idx = {};
+    REQUIRED.forEach(function (c) { idx[c] = header.indexOf(c); });
+    var out = [], lines = [];
+    for (var r = 1; r < table.length; r++) {
+      var raw = table[r];
+      var week = (raw[idx.week] || "").trim();
+      if (!week) continue;
+      var row = {};
+      REQUIRED.forEach(function (c) { row[c] = (raw[idx[c]] || "").trim(); });
+      for (var a = 0; a < INT_COLS.length; a++) {
+        var col = INT_COLS[a];
+        var num = Number(row[col].replace(/,/g, ""));
+        if (!isFinite(num) || row[col] === "") {
+          throw new Error((r + 1) + "행 '" + col + "' 값이 숫자가 아닙니다: " + row[col]);
+        }
+        row[col] = Math.round(num);
+      }
+      for (var b = 0; b < FLOAT_COLS.length; b++) {
+        var fc = FLOAT_COLS[b];
+        var fn = Number(row[fc].replace(/,/g, ""));
+        if (!isFinite(fn) || row[fc] === "") {
+          throw new Error((r + 1) + "행 '" + fc + "' 값이 숫자가 아닙니다: " + row[fc]);
+        }
+        row[fc] = fn;
+      }
+      out.push(row);
+      lines.push(r);
+    }
+    if (!out.length) throw new Error("CSV에 데이터 행이 없습니다.");
+    return out;
+  }
+
+  // ---------- 집계 (Python aggregate 와 동일 로직) ----------
+  function aggregate(rows) {
+    var weeks = {}, order = [];
+    rows.forEach(function (r) {
+      if (!(r.week in weeks)) { weeks[r.week] = r.week_start; order.push(r.week); }
+    });
+    order.sort(function (a, b) {
+      if (weeks[a] < weeks[b]) return -1;
+      if (weeks[a] > weeks[b]) return 1;
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    var weeklySrc = {}, regionSrc = {};
+    rows.forEach(function (r) {
+      (weeklySrc[r.week] = weeklySrc[r.week] || []).push(r);
+      (regionSrc[r.region] = regionSrc[r.region] || []).push(r);
+    });
+    var weekly = order.map(function (w) {
+      var rs = weeklySrc[w];
+      function sum(k) { return rs.reduce(function (s, r) { return s + r[k]; }, 0); }
+      return {
+        week: w, week_start: weeks[w],
+        target: sum("revenue_target_krw"), actual: sum("revenue_actual_krw"),
+        units_target: sum("units_target"), units_sold: sum("units_sold"),
+        inventory_end: sum("inventory_end_units"),
+        budget_planned: sum("budget_planned_krw"), budget_spent: sum("budget_spent_krw"),
+        otd: rs.reduce(function (s, r) { return s + r.on_time_delivery_pct; }, 0) / rs.length
+      };
+    });
+    weekly.forEach(function (w, i) {
+      w.ach = pct(w.actual, w.target);
+      if (i === 0) { w.wow_pp = null; w.wow_actual_pct = null; }
+      else {
+        w.wow_pp = w.ach - weekly[i - 1].ach;
+        w.wow_actual_pct = pct(w.actual - weekly[i - 1].actual, weekly[i - 1].actual);
+      }
+    });
+    var regionNames = Object.keys(regionSrc).sort(function (a, b) {
+      var sa = regionSrc[a].reduce(function (s, r) { return s + r.revenue_actual_krw; }, 0);
+      var sb = regionSrc[b].reduce(function (s, r) { return s + r.revenue_actual_krw; }, 0);
+      return sb - sa;
+    });
+    var regions = regionNames.map(function (name) {
+      var rs = regionSrc[name], byWeek = {};
+      rs.forEach(function (r) { byWeek[r.week] = r; });
+      var series = order.map(function (w) {
+        var r = byWeek[w];
+        return (r && r.revenue_target_krw) ? r.revenue_actual_krw / r.revenue_target_krw * 100 : null;
+      });
+      function sum(k) { return rs.reduce(function (s, r) { return s + r[k]; }, 0); }
+      return {
+        region: name, channel: rs.length ? rs[0].channel : "",
+        target: sum("revenue_target_krw"), actual: sum("revenue_actual_krw"),
+        units_target: sum("units_target"), units_sold: sum("units_sold"),
+        budget_planned: sum("budget_planned_krw"), budget_spent: sum("budget_spent_krw"),
+        otd: rs.reduce(function (s, r) { return s + r.on_time_delivery_pct; }, 0) / rs.length,
+        weekly_ach: series.map(function (v) { return v === null ? 0.0 : v; })
+      };
+    });
+    function total(k) { return rows.reduce(function (s, r) { return s + r[k]; }, 0); }
+    var totals = {
+      target: total("revenue_target_krw"), actual: total("revenue_actual_krw"),
+      units_target: total("units_target"), units_sold: total("units_sold"),
+      inventory_end: weekly.length ? weekly[weekly.length - 1].inventory_end : 0,
+      budget_planned: total("budget_planned_krw"), budget_spent: total("budget_spent_krw"),
+      otd: rows.reduce(function (s, r) { return s + r.on_time_delivery_pct; }, 0) / rows.length
+    };
+    return {
+      weekly: weekly, regions: regions, totals: totals,
+      n_weeks: order.length, n_regions: regions.length,
+      first_week: order.length ? order[0] : "", last_week: order.length ? order[order.length - 1] : "",
+      last_actual_wow_pct: weekly.length ? weekly[weekly.length - 1].wow_actual_pct : null
+    };
+  }
+
+  // ---------- SVG (Python 렌더와 동일 모양) ----------
+  function svgGroupedBars(labels, sa, sb, width, height) {
+    width = width || 960; height = height || 340;
+    var n = Math.max(1, labels.length);
+    var ml = 72, mr = 16, mt = 40, mb = 40;
+    var pw = width - ml - mr, ph = height - mt - mb;
+    var maxV = 0;
+    sa.forEach(function (v) { if (v > maxV) maxV = v; });
+    sb.forEach(function (v) { if (v > maxV) maxV = v; });
+    var vmax = niceMax(maxV * 1.05);
+    var out = ['<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" ' +
+      'aria-label="주차별 매출 목표 대비 실적 막대 차트" xmlns="http://www.w3.org/2000/svg">'];
+    for (var i = 0; i < 5; i++) {
+      var val = vmax * i / 4, y = mt + ph - (ph * i / 4);
+      out.push('<line x1="' + ml + '" y1="' + y.toFixed(1) + '" x2="' + (width - mr) + '" y2="' + y.toFixed(1) +
+        '" stroke="#e4e7ec" stroke-width="1"/>');
+      out.push('<text x="' + (ml - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#667085">' +
+        esc(fmtAxisWon(val)) + '</text>');
+    }
+    var gw = pw / n, bw = Math.min(24.0, gw / 3.4);
+    for (var k = 0; k < labels.length; k++) {
+      var cx = ml + gw * k + gw / 2;
+      var pairs = [[sa, BLUE], [sb, GREEN]];
+      for (var j = 0; j < 2; j++) {
+        var series = pairs[j][0], color = pairs[j][1];
+        var h = ph * ((k < series.length ? series[k] : 0) / vmax);
+        var x = cx - bw - 2 + j * (bw + 4), yy = mt + ph - h;
+        out.push('<rect x="' + x.toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) +
+          '" height="' + Math.max(h, 0).toFixed(1) + '" rx="3" fill="' + color + '"/>');
+      }
+      out.push('<text x="' + cx.toFixed(1) + '" y="' + (height - mb + 20) + '" text-anchor="middle" font-size="11" fill="#475467">' +
+        esc(labels[k]) + "</text>");
+    }
+    out.push('<rect x="' + ml + '" y="10" width="12" height="12" rx="2" fill="' + BLUE + '"/>');
+    out.push('<text x="' + (ml + 18) + '" y="20" font-size="12" fill="#344054">목표</text>');
+    out.push('<rect x="' + (ml + 58) + '" y="10" width="12" height="12" rx="2" fill="' + GREEN + '"/>');
+    out.push('<text x="' + (ml + 76) + '" y="20" font-size="12" fill="#344054">실적</text>');
+    out.push("</svg>");
+    return out.join("");
+  }
+
+  function svgRegionBars(regions, width) {
+    width = width || 560;
+    var rowH = 42, ml = 96, mr = 60, mt = 20, mb = 28;
+    var height = mt + mb + rowH * Math.max(1, regions.length);
+    var maxPct = 100;
+    regions.forEach(function (r) { var v = pct(r.actual, r.target); if (v > maxPct) maxPct = v; });
+    var scaleMax = Math.max(120.0, Math.ceil(maxPct / 10) * 10);
+    var pw = width - ml - mr;
+    var out = ['<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" ' +
+      'aria-label="권역별 매출 달성률" xmlns="http://www.w3.org/2000/svg">'];
+    [0, 50, 100, scaleMax].forEach(function (gv) {
+      var x = ml + pw * gv / scaleMax;
+      var dash = gv === 100 ? ' stroke-dasharray="4 4"' : "";
+      out.push('<line x1="' + x.toFixed(1) + '" y1="' + (mt - 4) + '" x2="' + x.toFixed(1) + '" y2="' + (height - mb) +
+        '" stroke="#d0d5dd" stroke-width="1"' + dash + "/>");
+      out.push('<text x="' + x.toFixed(1) + '" y="' + (height - mb + 16) + '" text-anchor="middle" font-size="11" fill="#667085">' +
+        gv + "%</text>");
+    });
+    regions.forEach(function (r, i) {
+      var y = mt + i * rowH, v = pct(r.actual, r.target);
+      var color = v >= 100 ? GREEN : (v >= 95 ? AMBER : RED);
+      var bw = pw * Math.min(v, scaleMax) / scaleMax;
+      out.push('<text x="' + (ml - 10) + '" y="' + (y + 22) + '" text-anchor="end" font-size="13" fill="#344054">' + esc(r.region) + "</text>");
+      out.push('<rect x="' + ml + '" y="' + (y + 8) + '" width="' + Math.max(bw, 2).toFixed(1) + '" height="22" rx="4" fill="' + color + '"/>');
+      out.push('<text x="' + (ml + bw + 8).toFixed(1) + '" y="' + (y + 24) + '" font-size="12" font-weight="600" fill="#344054">' + v.toFixed(1) + "%</text>");
+    });
+    out.push("</svg>");
+    return out.join("");
+  }
+
+  function svgSparkline(values) {
+    if (!values || !values.length) return "";
+    var width = 120, height = 30;
+    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    var pad = (hi - lo) * 0.15 || 2.0;
+    lo -= pad; hi += pad;
+    var pts = [], n = values.length;
+    for (var i = 0; i < n; i++) {
+      var x = 3 + (width - 6) * (n > 1 ? i / (n - 1) : 0.5);
+      var y = height - 3 - (height - 6) * (values[i] - lo) / (hi - lo);
+      pts.push(x.toFixed(1) + "," + y.toFixed(1));
+    }
+    var baseline = "";
+    if (lo <= 100 && 100 <= hi) {
+      var yb = height - 3 - (height - 6) * (100 - lo) / (hi - lo);
+      baseline = '<line x1="2" y1="' + yb.toFixed(1) + '" x2="' + (width - 2) + '" y2="' + yb.toFixed(1) +
+        '" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 2"/>';
+    }
+    return '<svg viewBox="0 0 ' + width + " " + height + '" width="' + width + '" height="' + height +
+      '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="주간 달성률 추이">' + baseline +
+      '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + BLUE +
+      '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  // ---------- 렌더 ----------
+  var $ = function (id) { return document.getElementById(id); };
+
+  function render() {
+    var allRows = state.rows;
+    var filtered = state.region === "all" ? allRows : allRows.filter(function (r) { return r.region === state.region; });
+    if (!filtered.length) filtered = allRows;
+    var data = aggregate(filtered);
+    var t = data.totals;
+    var ach = pct(t.actual, t.target), unitsAch = pct(t.units_sold, t.units_target);
+    var budgetRate = pct(t.budget_spent, t.budget_planned);
+
+    // 헤더 부제
+    $("subline").innerHTML = esc(data.first_week) + " ~ " + esc(data.last_week) + " · " + data.n_weeks + "주 · " +
+      data.n_regions + "개 권역 · <span class=\"tag\">" + esc(state.dataset) + "</span>" +
+      (state.region !== "all" ? " · <span class=\"tag\">필터: " + esc(state.region) + "</span>" : "");
+
+    // 권역 칩
+    var names = [];
+    allRows.forEach(function (r) { if (names.indexOf(r.region) === -1) names.push(r.region); });
+    var chips = '<span class="tb-label">권역 필터</span>' +
+      '<button type="button" class="chip' + (state.region === "all" ? " active" : "") + '" data-region="all">전체 (' + names.length + ')</button>';
+    names.forEach(function (n) {
+      chips += '<button type="button" class="chip' + (state.region === n ? " active" : "") + '" data-region="' + esc(n) + '">' + esc(n) + "</button>";
+    });
+    $("regionChips").innerHTML = chips;
+
+    // 카드
+    var wow = data.last_actual_wow_pct;
+    var wowCls = wow === null ? "neutral" : (wow >= 0 ? "good" : "bad");
+    var wowText = wow === null ? "—" : ((wow >= 0 ? "+" : "") + wow.toFixed(1) + "%");
+    $("cards").innerHTML =
+      '<div class="card"><p class="label">총 매출 실적</p><p class="value">' + esc(fmtWonCompact(t.actual)) +
+        '</p><p class="sub">목표 ' + esc(fmtWonCompact(t.target)) + "</p></div>" +
+      '<div class="card"><p class="label">매출 달성률</p><p class="value">' + ach.toFixed(1) +
+        '%</p><p class="sub">목표 대비 실적' + badge(ach) + "</p></div>" +
+      '<div class="card"><p class="label">전주 대비 매출 (WoW)</p><p class="value">' + wowText +
+        '</p><p class="sub">직전 주 실적 대비<span class="pill ' + wowCls + '">WoW</span></p></div>' +
+      '<div class="card"><p class="label">수량 달성률</p><p class="value">' + unitsAch.toFixed(1) +
+        '</p><p class="sub">' + t.units_sold.toLocaleString("ko-KR") + " / " + t.units_target.toLocaleString("ko-KR") + " units</p></div>" +
+      '<div class="card"><p class="label">예산 집행률</p><p class="value">' + budgetRate.toFixed(1) +
+        '</p><p class="sub">' + esc(fmtWonCompact(t.budget_spent)) + " / " + esc(fmtWonCompact(t.budget_planned)) + "</p></div>" +
+      '<div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">' + t.otd.toFixed(1) +
+        '%</p><p class="sub">권역별 단순 평균</p></div>' +
+      '<div class="card"><p class="label">기말 재고</p><p class="value">' + t.inventory_end.toLocaleString("ko-KR") +
+        '</p><p class="sub">최종 주차 합계 (units)</p></div>';
+
+    // 주차별 차트
+    var labels = data.weekly.map(function (w) { return w.week; });
+    $("weekChart").innerHTML = svgGroupedBars(labels,
+      data.weekly.map(function (w) { return w.target; }),
+      data.weekly.map(function (w) { return w.actual; }));
+    $("regionBars").innerHTML = svgRegionBars(data.regions);
+
+    // 주요 지표 요약
+    var kv = [
+      ["분석 기간", data.first_week + " ~ " + data.last_week + " (" + data.n_weeks + "주)"],
+      ["권역 수", data.n_regions + "개"],
+      ["총 매출 목표", fmtWonFull(t.target)],
+      ["총 매출 실적", fmtWonFull(t.actual)],
+      ["목표 대비 차액", (t.actual - t.target >= 0 ? "+" : "") + Math.round(t.actual - t.target).toLocaleString("ko-KR") + "원"],
+      ["예산 집행 잔액", fmtWonFull(t.budget_planned - t.budget_spent)],
+      ["평균 OTD", t.otd.toFixed(1) + "%"],
+      ["최근 주 WoW 달성률 변화", data.weekly.length && data.weekly[data.weekly.length - 1].wow_pp !== null
+        ? (data.weekly[data.weekly.length - 1].wow_pp >= 0 ? "+" : "") + data.weekly[data.weekly.length - 1].wow_pp.toFixed(1) + "%p"
+        : "—"]
+    ];
+    $("kvList").innerHTML = kv.map(function (it) {
+      return "<dt>" + esc(it[0]) + "</dt><dd>" + esc(it[1]) + "</dd>";
+    }).join("");
+
+    // 권역별 표
+    $("regionBody").innerHTML = data.regions.map(function (r) {
+      return "<tr><td><strong>" + esc(r.region) + "</strong></td><td>" + esc(r.channel) + "</td>" +
+        "<td>" + fmtWonFull(r.target) + "</td><td>" + fmtWonFull(r.actual) + "</td>" +
+        cellTone(pct(r.actual, r.target)) + cellTone(pct(r.units_sold, r.units_target)) +
+        cellTone(pct(r.budget_spent, r.budget_planned)) + "<td>" + r.otd.toFixed(1) + "%</td>" +
+        "<td>" + svgSparkline(r.weekly_ach) + "</td></tr>";
+    }).join("");
+
+    // 주차별 표 (WoW 포함)
+    $("weekBody").innerHTML = data.weekly.map(function (w) {
+      return "<tr><td><strong>" + esc(w.week) + "</strong></td><td>" + esc(w.week_start) + "</td>" +
+        "<td>" + fmtWonFull(w.target) + "</td><td>" + fmtWonFull(w.actual) + "</td>" +
+        cellTone(w.ach) + "<td>" + wowBadge(w.wow_pp) + "</td>" +
+        "<td>" + w.units_sold.toLocaleString("ko-KR") + " / " + w.units_target.toLocaleString("ko-KR") + "</td>" +
+        "<td>" + w.inventory_end.toLocaleString("ko-KR") + "</td>" + cellTone(pct(w.budget_spent, w.budget_planned)) +
+        "<td>" + w.otd.toFixed(1) + "%</td></tr>";
+    }).join("");
+    $("totalRow").innerHTML = "<tr><td><strong>합계</strong></td><td>—</td><td>" + fmtWonFull(t.target) +
+      "</td><td>" + fmtWonFull(t.actual) + "</td>" + cellTone(ach) +
+      "<td>" + (wow === null ? "—" : wowBadge(wow)) + "</td><td>" + t.units_sold.toLocaleString("ko-KR") + " / " +
+      t.units_target.toLocaleString("ko-KR") + "</td><td>" + t.inventory_end.toLocaleString("ko-KR") + "</td>" +
+      cellTone(budgetRate) + "<td>" + t.otd.toFixed(1) + "%</td></tr>";
+  }
+
+  // ---------- 이벤트 ----------
+  $("regionChips").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button.chip") : null;
+    if (!btn) return;
+    state.region = btn.getAttribute("data-region") || "all";
+    render();
+  });
+
+  function setStatus(msg, cls) {
+    var el = $("csvStatus");
+    el.textContent = msg;
+    el.className = "status" + (cls ? " " + cls : "");
+  }
+
+  function loadCsvText(text, name) {
+    try {
+      var rows = rowsFromCsv(text);
+      state.rows = rows;
+      state.region = "all";
+      state.dataset = name + " (" + rows.length + "행)";
+      render();
+      setStatus("불러옴: " + name + " — " + rows.length + "행을 브라우저에서 다시 집계했습니다 (업로드 없음).", "ok");
+    } catch (err) {
+      setStatus("CSV 오류: " + (err && err.message ? err.message : err), "err");
+    }
+  }
+
+  var csvInput = $("csvInput");
+  $("csvPickBtn").addEventListener("click", function () { csvInput.click(); });
+  csvInput.addEventListener("change", function () {
+    var f = csvInput.files && csvInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { loadCsvText(String(reader.result), f.name); };
+    reader.readAsText(f, "utf-8");
+    csvInput.value = "";
+  });
+
+  var dz = $("dropZone");
+  ["dragenter", "dragover"].forEach(function (evName) {
+    dz.addEventListener(evName, function (ev) { ev.preventDefault(); dz.classList.add("drag"); });
+  });
+  ["dragleave", "drop"].forEach(function (evName) {
+    dz.addEventListener(evName, function (ev) { ev.preventDefault(); dz.classList.remove("drag"); });
+  });
+  dz.addEventListener("drop", function (ev) {
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { loadCsvText(String(reader.result), f.name); };
+    reader.readAsText(f, "utf-8");
+  });
+
+  $("resetBtn").addEventListener("click", function () {
+    state.rows = initialRows;
+    state.region = "all";
+    state.dataset = "샘플(합성) 데이터";
+    render();
+    setStatus("샘플 데이터로 되돌렸습니다.", "");
+  });
+
+  render();
+  setStatus("샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 여기로 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.", "");
+})();
 """
 
 
@@ -364,7 +851,16 @@ def cell_tone(v: float) -> str:
     return f'<td class="{cls}">{v:.1f}%</td>'
 
 
-def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> str:
+def wow_badge(pp) -> str:
+    if pp is None:
+        return '<span class="wow flat">—</span>'
+    cls = "up" if pp > 0.05 else ("down" if pp < -0.05 else "flat")
+    arrow = "▲" if pp > 0.05 else ("▼" if pp < -0.05 else "■")
+    sign = "+" if pp > 0 else ""
+    return f'<span class="wow {cls}">{arrow} {sign}{pp:.1f}%p</span>'
+
+
+def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 대시보드") -> str:
     t = data["totals"]
     weekly = data["weekly"]
     regions = data["regions"]
@@ -374,10 +870,15 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
     budget_rate = pct(t["budget_spent"], t["budget_planned"])
     inv_last = t["inventory_end"]
 
+    wow = data["last_actual_wow_pct"]
+    wow_cls = "neutral" if wow is None else ("good" if wow >= 0 else "bad")
+    wow_text = "—" if wow is None else f"{'+' if wow >= 0 else ''}{wow:.1f}%"
+
     cards = f"""
-    <section class="cards">
+    <section class="cards" id="cards">
       <div class="card"><p class="label">총 매출 실적</p><p class="value">{esc(fmt_won_compact(t['actual']))}</p><p class="sub">목표 {esc(fmt_won_compact(t['target']))}</p></div>
       <div class="card"><p class="label">매출 달성률</p><p class="value">{ach:.1f}%</p><p class="sub">목표 대비 실적{badge(ach)}</p></div>
+      <div class="card"><p class="label">전주 대비 매출 (WoW)</p><p class="value">{wow_text}</p><p class="sub">직전 주 실적 대비<span class="pill {wow_cls}">WoW</span></p></div>
       <div class="card"><p class="label">수량 달성률</p><p class="value">{units_ach:.1f}%</p><p class="sub">{t['units_sold']:,} / {t['units_target']:,} units</p></div>
       <div class="card"><p class="label">예산 집행률</p><p class="value">{budget_rate:.1f}%</p><p class="sub">{esc(fmt_won_compact(t['budget_spent']))} / {esc(fmt_won_compact(t['budget_planned']))}</p></div>
       <div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">{t['otd']:.1f}%</p><p class="sub">권역별 단순 평균</p></div>
@@ -409,7 +910,7 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
 
     week_rows = []
     for w in weekly:
-        wa = pct(w["actual"], w["target"])
+        wa = w["ach"]
         wu = pct(w["units_sold"], w["units_target"])
         wb = pct(w["budget_spent"], w["budget_planned"])
         week_rows.append(
@@ -419,6 +920,7 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
             f"<td>{fmt_won_full(w['target'])}</td>"
             f"<td>{fmt_won_full(w['actual'])}</td>"
             f"{cell_tone(wa)}"
+            f"<td>{wow_badge(w['wow_pp'])}</td>"
             f"<td>{w['units_sold']:,} / {w['units_target']:,}</td>"
             f"<td>{w['inventory_end']:,}</td>"
             f"{cell_tone(wb)}"
@@ -426,11 +928,15 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
             "</tr>"
         )
 
+    last_wow_pp = weekly[-1]["wow_pp"] if weekly else None
+    last_wow_text = "—" if last_wow_pp is None else f"{'+' if last_wow_pp >= 0 else ''}{last_wow_pp:.1f}%p"
+
     total_row = (
         "<tr>"
         "<td><strong>합계</strong></td><td>—</td>"
         f"<td>{fmt_won_full(t['target'])}</td><td>{fmt_won_full(t['actual'])}</td>"
         f"{cell_tone(ach)}"
+        f"<td>{'—' if wow is None else wow_badge(wow)}</td>"
         f"<td>{t['units_sold']:,} / {t['units_target']:,}</td>"
         f"<td>{inv_last:,}</td>"
         f"{cell_tone(budget_rate)}"
@@ -447,8 +953,21 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
             ("목표 대비 차액", f"+{t['actual'] - t['target']:,}원" if t["actual"] >= t["target"] else f"{t['actual'] - t['target']:,}원"),
             ("예산 집행 잔액", fmt_won_full(t["budget_planned"] - t["budget_spent"])),
             ("평균 OTD", f"{t['otd']:.1f}%"),
+            ("최근 주 WoW 달성률 변화", last_wow_text),
         ]
     )
+
+    # 권역 필터 칩 (초기 SSR)
+    region_names = []
+    for r in rows:
+        if r["region"] not in region_names:
+            region_names.append(r["region"])
+    chips = '<span class="tb-label">권역 필터</span><button type="button" class="chip active" data-region="all">전체 (%d)</button>' % len(region_names)
+    chips += "".join(
+        f'<button type="button" class="chip" data-region="{esc(n)}">{esc(n)}</button>' for n in region_names
+    )
+
+    payload = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
 
     return f"""<!doctype html>
 <html lang="ko">
@@ -461,27 +980,39 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">G2B · B2B Weekly KPI Template</p>
+    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.3</p>
     <h1>{esc(title)}</h1>
-    <p class="sub">{esc(data['first_week'])} ~ {esc(data['last_week'])} · {data['n_weeks']}주 · {data['n_regions']}개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
+    <p class="sub" id="subline">{esc(data['first_week'])} ~ {esc(data['last_week'])} · {data['n_weeks']}주 · {data['n_regions']}개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
   </div>
 </header>
 <main class="wrap">
+  <section class="toolbar" aria-label="필터 및 CSV 파일 선택">
+    <div class="row-flex" id="regionChips">{chips}</div>
+    <div class="row-flex">
+      <div class="dropzone" id="dropZone">
+        <span>CSV를 여기로 끌어다 놓거나</span>
+        <button type="button" class="btn" id="csvPickBtn">CSV 파일 선택</button>
+        <button type="button" class="btn ghost" id="resetBtn">샘플로 되돌리기</button>
+        <input type="file" id="csvInput" class="sr-only" accept=".csv,text/csv" aria-label="KPI CSV 파일 선택">
+      </div>
+    </div>
+    <p class="status" id="csvStatus">샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.</p>
+  </section>
 {cards}
   <section class="panel">
     <h2>주차별 매출 — 목표 vs 실적</h2>
-    {chart}
+    <div id="weekChart">{chart}</div>
     <p class="note">단위: 원(축약 표기). 파랑 = 목표, 초록 = 실적.</p>
   </section>
   <div class="grid2">
     <section class="panel">
       <h2>권역별 매출 달성률</h2>
-      {hbar}
+      <div id="regionBars">{hbar}</div>
       <p class="note">점선 = 100% 기준선. 초록 ≥100% · 주황 95~100% · 빨강 &lt;95%.</p>
     </section>
     <section class="panel">
       <h2>주요 지표 요약</h2>
-      <dl class="kv">{kv_items}</dl>
+      <dl class="kv" id="kvList">{kv_items}</dl>
     </section>
   </div>
   <section class="panel">
@@ -492,7 +1023,7 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
           <th>권역</th><th>채널</th><th>매출 목표</th><th>매출 실적</th>
           <th>매출 달성률</th><th>수량 달성률</th><th>예산 집행률</th><th>평균 OTD</th><th>주간 달성률 추이</th>
         </tr></thead>
-        <tbody>{''.join(region_rows)}</tbody>
+        <tbody id="regionBody">{''.join(region_rows)}</tbody>
       </table>
     </div>
     <p class="note">스파크라인 점선 = 100% 기준선. 모든 수치는 샘플(합성) 데이터입니다.</p>
@@ -503,17 +1034,20 @@ def render_html(data: dict, title: str = "주간 KPI·실적 대시보드") -> s
       <table>
         <thead><tr>
           <th>주차</th><th>시작일</th><th>매출 목표</th><th>매출 실적</th><th>달성률</th>
+          <th>전주 대비 달성률 (WoW)</th>
           <th>수량 (실적 / 목표)</th><th>기말 재고</th><th>예산 집행률</th><th>OTD</th>
         </tr></thead>
-        <tbody>{''.join(week_rows)}</tbody>
-        <tfoot>{total_row}</tfoot>
+        <tbody id="weekBody">{''.join(week_rows)}</tbody>
+        <tfoot id="totalRow">{total_row}</tfoot>
       </table>
     </div>
   </section>
   <footer>
-    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다.</p>
+    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다. CSV 파일 선택 기능은 브라우저 안에서만 동작하며 파일을 어디로도 보내지 않습니다.</p>
   </footer>
 </main>
+<script id="initialRows" type="application/json">{payload}</script>
+<script>{REPORT_JS}</script>
 </body>
 </html>
 """
@@ -542,7 +1076,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         rows = load_rows(in_path)
         data = aggregate(rows)
-        doc = render_html(data, title=args.title)
+        doc = render_html(data, rows, title=args.title)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(doc, encoding="utf-8")
     except ReportError as exc:
@@ -559,6 +1093,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"수량 달성률 {pct(t['units_sold'], t['units_target']):.1f}% · "
           f"예산 집행률 {pct(t['budget_spent'], t['budget_planned']):.1f}% · "
           f"평균 OTD {t['otd']:.1f}%")
+    if data["last_actual_wow_pct"] is not None:
+        print(f"최근 주 WoW 매출 증감률 {data['last_actual_wow_pct']:+.1f}%")
     print(f"생성 완료: {out_path}")
     return 0
 

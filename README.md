@@ -9,6 +9,15 @@
 **라이브 데모** → <https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/>
 *(GitHub Pages — `main` 브랜치 `/docs` 폴더에서 자동 배포. `python3 scripts/generate_report.py` 로 `docs/index.html` 을 다시 만들고 커밋하면 사이트에 반영됩니다.)*
 
+### v0.3 — 브라우저에서 바로 조작하는 대시보드
+
+| 기능 | 설명 |
+|---|---|
+| **권역 필터 칩** | `전체` / 권역별 칩을 누르면 선택 권역만으로 카드·차트·표를 즉시 다시 집계 |
+| **WoW(전주 대비) 델타 배지** | 전주 대비 매출 증감률 카드 + 주차별 달성률 변화(▲/▼ %p) 배지 |
+| **CSV 파일 선택 (업로드 없음)** | 같은 컬럼의 CSV를 파일 선택 또는 드래그&드롭하면 브라우저 안에서 파싱·검증·재집계 (요청 0건, 파일 전송 없음) |
+| **테스트** | `python3 -m unittest discover -s tests` — 18개 테스트 (CSV 파싱·집계·HTML 생성·CLI) |
+
 ---
 
 ## 무엇을 해결하나요?
