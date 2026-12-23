@@ -181,6 +181,17 @@ class TestRenderHtml(unittest.TestCase):
         self.assertNotIn("<script>x</script>", doc)
         self.assertIn("&lt;script&gt;x&lt;/script&gt;", doc)
 
+    def test_v04_print_pdf_and_related_demos(self):
+        for needle in ('id="printBtn"', "window.print()", "@media print",
+                       "related-demos", "Related Open-Source Demos"):
+            self.assertIn(needle, self.doc)
+        # self-link marked, and the 5 sister demos linked over https
+        self.assertIn('href="https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/" aria-current="page"',
+                      self.doc)
+        for slug in ("icfr-control-tester", "cognitive-ledger", "personal-stress-engine",
+                     "saksin-motion-diff", "yoga-pose-check-poc"):
+            self.assertIn(f"https://leeyoungjin-git.github.io/{slug}/", self.doc)
+
 
 class TestCLI(unittest.TestCase):
     def test_end_to_end_writes_file(self):

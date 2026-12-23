@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.3.
+"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.4.
 
 `data/sample_kpi.csv` 를 읽어 `docs/index.html` 대시보드를 생성한다.
 외부 패키지·네트워크 접근 없이 동작한다.
@@ -9,6 +9,11 @@ v0.3 추가
   · WoW(전주 대비) 델타 배지 — 전주 대비 매출 증감률 카드 + 주차별 달성률 변화(%p)
   · 브라우저 내 CSV 파일 선택/드래그&드롭 — 같은 컬럼의 CSV를 고르면
     업로드 없이 그 자리에서 카드·SVG 차트·표를 다시 그린다 (100% 클라이언트, 요청 0건)
+
+v0.4 추가
+  · 인쇄 / PDF 저장 버튼 + @media print 스타일 — 툴바·관련 데모 바를 숨긴 깔끔한 보고서 PDF
+  · Related Open-Source Demos 바닥글 — 6개 공개 데모 상호 링크
+  · 모바일(≤480px) 레이아웃 보정
 
 사용 예:
     python3 scripts/generate_report.py
@@ -48,6 +53,33 @@ BLUE = "#2f5df5"
 GREEN = "#12b76a"
 AMBER = "#f79009"
 RED = "#f04438"
+
+DEMO_BASE = "https://leeyoungjin-git.github.io/"
+SISTER_DEMOS = [
+    ("g2b-b2b-kpi-template", "G2B·B2B KPI Dashboard", "주간 KPI·실적 대시보드 템플릿"),
+    ("icfr-control-tester", "ICFR Control Tester", "전표 이상치·SoD 내부통제 테스트"),
+    ("cognitive-ledger", "Cognitive Ledger", "의사결정 감사로그·인지편향 분석"),
+    ("personal-stress-engine", "Personal Stress Engine", "금리·환율·물가 → 현금흐름 스트레스 테스트"),
+    ("saksin-motion-diff", "Sākṣin Motion Diff", "프라이버시 우선 모션 델타 라이브러리"),
+    ("yoga-pose-check-poc", "Yoga Pose Check PoC", "온디바이스 요가 자세 각도 PoC"),
+]
+
+
+def related_demos_nav(current: str) -> str:
+    """모든 공개 데모가 공유하는 'Related Open-Source Demos' 바닥글."""
+    items = []
+    for slug, name, desc in SISTER_DEMOS:
+        cur = ' aria-current="page"' if slug == current else ""
+        items.append(
+            f'<li><a href="{DEMO_BASE}{slug}/"{cur} title="{html.escape(desc)}">{html.escape(name)}</a></li>'
+        )
+    return (
+        '<nav class="related-demos" aria-label="Related Open-Source Demos">\n'
+        '    <p class="rd-title">Related Open-Source Demos</p>\n'
+        '    <p class="rd-sub">같은 시리즈의 다른 오픈소스 데모 6종 — 모두 표준 라이브러리만 쓰는 무의존(zero-dependency) 데모입니다.</p>\n'
+        '    <ul class="rd-list">' + "".join(items) + '</ul>\n'
+        '  </nav>'
+    )
 
 
 class ReportError(Exception):
@@ -391,6 +423,16 @@ footer{margin-top:4px;color:#667085;font-size:12px}
 .status.err{color:#b42318;font-weight:600}
 .status.ok{color:#067647;font-weight:600}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.related-demos{margin:4px 0 0;padding:14px 16px;border:1px solid #e4e7ec;border-radius:14px;background:#fff}
+.related-demos .rd-title{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085}
+.related-demos .rd-sub{margin:4px 0 10px;font-size:12px;color:#667085}
+.related-demos .rd-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.related-demos a{display:inline-block;text-decoration:none;color:#344054;border:1px solid #e4e7ec;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;line-height:1.35}
+.related-demos a:hover{border-color:#475467;color:#101828}
+.related-demos a[aria-current="page"]{background:#101828;border-color:#101828;color:#fff}
+@media (max-width:480px){.top h1{font-size:22px}.panel{padding:16px 14px}.card .value{font-size:21px}.dropzone{margin-left:0;width:100%;flex-wrap:wrap}}
+@media (max-width:420px){.related-demos{padding:12px}.related-demos .rd-sub{font-size:11.5px}.related-demos a{font-size:11.5px;padding:4px 9px}}
+@media print{body{background:#fff}.top{background:#fff;color:#101828;padding:14px 0 10px;border-bottom:2px solid #101828}.top .eyebrow,.top .sub{color:#475467}.toolbar,.related-demos{display:none!important}.panel,.card{box-shadow:none;border-color:#98a2b3;break-inside:avoid}main{padding:12px 0}.table-wrap{overflow:visible}}
 """
 
 REPORT_JS = r"""
@@ -836,6 +878,10 @@ REPORT_JS = r"""
     setStatus("샘플 데이터로 되돌렸습니다.", "");
   });
 
+  // 인쇄 / PDF 저장 (v0.4) — @media print 에서 툴바·관련 데모 바를 숨긴다
+  var printBtn = $("printBtn");
+  if (printBtn) printBtn.addEventListener("click", function () { window.print(); });
+
   render();
   setStatus("샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 여기로 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.", "");
 })();
@@ -980,7 +1026,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.3</p>
+    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.4</p>
     <h1>{esc(title)}</h1>
     <p class="sub" id="subline">{esc(data['first_week'])} ~ {esc(data['last_week'])} · {data['n_weeks']}주 · {data['n_regions']}개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
   </div>
@@ -993,6 +1039,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
         <span>CSV를 여기로 끌어다 놓거나</span>
         <button type="button" class="btn" id="csvPickBtn">CSV 파일 선택</button>
         <button type="button" class="btn ghost" id="resetBtn">샘플로 되돌리기</button>
+        <button type="button" class="btn ghost" id="printBtn">인쇄 / PDF 저장</button>
         <input type="file" id="csvInput" class="sr-only" accept=".csv,text/csv" aria-label="KPI CSV 파일 선택">
       </div>
     </div>
@@ -1042,8 +1089,9 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
       </table>
     </div>
   </section>
+  {related_demos_nav("g2b-b2b-kpi-template")}
   <footer>
-    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다. CSV 파일 선택 기능은 브라우저 안에서만 동작하며 파일을 어디로도 보내지 않습니다.</p>
+    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다. CSV 파일 선택 기능은 브라우저 안에서만 동작하며 파일을 어디로도 보내지 않습니다. <strong>인쇄 / PDF 저장</strong> 버튼으로 브라우저 인쇄 대화상자에서 PDF로 내보낼 수 있습니다.</p>
   </footer>
 </main>
 <script id="initialRows" type="application/json">{payload}</script>

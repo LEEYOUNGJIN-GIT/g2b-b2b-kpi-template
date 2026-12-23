@@ -16,7 +16,22 @@
 | **권역 필터 칩** | `전체` / 권역별 칩을 누르면 선택 권역만으로 카드·차트·표를 즉시 다시 집계 |
 | **WoW(전주 대비) 델타 배지** | 전주 대비 매출 증감률 카드 + 주차별 달성률 변화(▲/▼ %p) 배지 |
 | **CSV 파일 선택 (업로드 없음)** | 같은 컬럼의 CSV를 파일 선택 또는 드래그&드롭하면 브라우저 안에서 파싱·검증·재집계 (요청 0건, 파일 전송 없음) |
-| **테스트** | `python3 -m unittest discover -s tests` — 18개 테스트 (CSV 파싱·집계·HTML 생성·CLI) |
+| **테스트** | `python3 -m unittest discover -s tests` — 19개 테스트 (CSV 파싱·집계·HTML 생성·CLI·v0.4 인쇄/관련 데모) |
+
+### v0.4 — 인쇄 / PDF 저장 + Related Open-Source Demos
+
+| 기능 | 설명 |
+|---|---|
+| **인쇄 / PDF 저장 버튼** | 툴바의 `인쇄 / PDF 저장` 버튼이 브라우저 인쇄 대화상자를 엽니다. `@media print` 에서 툴바·관련 데모 바를 숨겨 보고서만 깔끔하게 PDF로 나옵니다 |
+| **Related Open-Source Demos 바닥글** | 같은 시리즈의 공개 데모 6종을 서로 링크하는 바닥글 (현재 페이지는 `aria-current` 로 표시) |
+| **모바일 보정** | ≤480px 폭에서 툴바·CSV 드롭존이 줄바꿈되고 제목·카드 크기를 조정해 가로 스크롤이 없습니다 |
+
+**빠른 시작** — 표준 라이브러리만 사용, 설치할 것 없음:
+
+```bash
+python3 scripts/generate_report.py                # data/sample_kpi.csv → docs/index.html
+python3 -m unittest discover -s tests             # 19개 테스트
+```
 
 ---
 
@@ -148,6 +163,21 @@ g2b-b2b-kpi-template/
 
 **적용 예시**: 지자체·공공기관 주간 실적 보고, 유통·제조 권역별 판매 KPI,
 중소기업 주간 매출·예산 대시보드, 수주(입찰) 파이프라인 요약 등.
+
+---
+
+## 관련 오픈소스 데모 (Related Open-Source Demos)
+
+같은 시리즈의 무의존(zero-dependency) 공개 데모 6종입니다 — 모두 GitHub Pages에서 바로 열립니다.
+
+| 데모 | 한 줄 소개 |
+|---|---|
+| **G2B·B2B KPI Dashboard** (이 저장소) | 주간 KPI·실적 대시보드 템플릿 |
+| [ICFR Control Tester](https://leeyoungjin-git.github.io/icfr-control-tester/) | 전표 이상치·SoD 내부통제 테스트 |
+| [Cognitive Ledger](https://leeyoungjin-git.github.io/cognitive-ledger/) | 의사결정 감사로그·인지편향 분석 |
+| [Personal Stress Engine](https://leeyoungjin-git.github.io/personal-stress-engine/) | 금리·환율·물가 → 현금흐름 스트레스 테스트 |
+| [Sākṣin Motion Diff](https://leeyoungjin-git.github.io/saksin-motion-diff/) | 프라이버시 우선 모션 델타 라이브러리 |
+| [Yoga Pose Check PoC](https://leeyoungjin-git.github.io/yoga-pose-check-poc/) | 온디바이스 요가 자세 각도 PoC |
 
 ---
 
