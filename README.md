@@ -26,11 +26,18 @@
 | **Related Open-Source Demos 바닥글** | 같은 시리즈의 공개 데모 6종을 서로 링크하는 바닥글 (현재 페이지는 `aria-current` 로 표시) |
 | **모바일 보정** | ≤480px 폭에서 툴바·CSV 드롭존이 줄바꿈되고 제목·카드 크기를 조정해 가로 스크롤이 없습니다 |
 
+### v0.5 — 샘플 CSV 템플릿 다운로드
+
+| 기능 | 설명 |
+|---|---|
+| **샘플 CSV 템플릿 다운로드** | 툴바의 `샘플 CSV 템플릿 다운로드` 버튼이 헤더 + 합성 샘플 행(2주 × 4권역 = 8행)을 브라우저 안에서 바로 `sample_kpi_template.csv` 로 만들어 내려받습니다. 받은 파일을 그대로 `CSV 파일 선택`/드래그&드롭에 다시 올리면 즉시 검증·재집계됩니다 |
+| **테스트** | `python3 -m unittest discover -s tests` — 22개 테스트 (v0.5 템플릿 다운로드 3개 포함) |
+
 **빠른 시작** — 표준 라이브러리만 사용, 설치할 것 없음:
 
 ```bash
 python3 scripts/generate_report.py                # data/sample_kpi.csv → docs/index.html
-python3 -m unittest discover -s tests             # 19개 테스트
+python3 -m unittest discover -s tests             # 22개 테스트
 ```
 
 ---

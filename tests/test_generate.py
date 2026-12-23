@@ -193,6 +193,47 @@ class TestRenderHtml(unittest.TestCase):
             self.assertIn(f"https://leeyoungjin-git.github.io/{slug}/", self.doc)
 
 
+class TestV05TemplateDownload(unittest.TestCase):
+    def setUp(self):
+        self.rows = gr.load_rows(SAMPLE)
+        self.data = gr.aggregate(self.rows)
+        self.doc = gr.render_html(self.data, self.rows)
+
+    def test_template_button_and_client_js_present(self):
+        for needle in ('id="templateBtn"', "샘플 CSV 템플릿 다운로드", "buildTemplateCsv",
+                       "sample_kpi_template.csv", "URL.createObjectURL", "downloadText"):
+            self.assertIn(needle, self.doc)
+        # v0.5 badge bumped
+        self.assertIn("v0.5", self.doc)
+
+    def test_build_template_csv_roundtrips_through_loader(self):
+        text = gr.build_template_csv(self.rows, limit=8)
+        header = text.splitlines()[0]
+        self.assertEqual(header, ",".join(gr.REQUIRED_COLUMNS))
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "sample_kpi_template.csv"
+            p.write_text("\ufeff" + text, encoding="utf-8")
+            loaded = gr.load_rows(p)
+        self.assertEqual(len(loaded), 8)
+        self.assertEqual(loaded[0]["week"], "W41")
+        self.assertEqual(loaded[0]["region"], "수도권")
+        self.assertEqual(loaded[0]["revenue_target_krw"], 39740000)
+        self.assertIsInstance(loaded[0]["on_time_delivery_pct"], float)
+        # two weeks x four regions so WoW delta and region chart both render
+        self.assertEqual(len({r["week"] for r in loaded}), 2)
+        self.assertEqual(len({r["region"] for r in loaded}), 4)
+
+    def test_template_aggregates_without_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "t.csv"
+            p.write_text(gr.build_template_csv(self.rows, limit=8), encoding="utf-8")
+            loaded = gr.load_rows(p)
+        agg = gr.aggregate(loaded)
+        self.assertEqual(agg["n_weeks"], 2)
+        self.assertEqual(agg["n_regions"], 4)
+        self.assertIsNotNone(agg["last_actual_wow_pct"])
+
+
 class TestCLI(unittest.TestCase):
     def test_end_to_end_writes_file(self):
         with tempfile.TemporaryDirectory() as td:

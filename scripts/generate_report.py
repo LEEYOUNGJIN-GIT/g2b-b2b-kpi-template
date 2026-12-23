@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.4.
+"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.5.
 
 `data/sample_kpi.csv` 를 읽어 `docs/index.html` 대시보드를 생성한다.
 외부 패키지·네트워크 접근 없이 동작한다.
@@ -15,6 +15,10 @@ v0.4 추가
   · Related Open-Source Demos 바닥글 — 6개 공개 데모 상호 링크
   · 모바일(≤480px) 레이아웃 보정
 
+v0.5 추가
+  · 샘플 CSV 템플릿 다운로드 버튼 — 헤더와 합성 샘플 행(2주×4권역=8행)을
+    브라우저에서 바로 CSV로 만들어 내려받고, 그대로 다시 업로드해 검증할 수 있다
+
 사용 예:
     python3 scripts/generate_report.py
     python3 scripts/generate_report.py --input data/sample_kpi.csv --output docs/index.html
@@ -24,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import io
 import json
 import math
 import sys
@@ -89,6 +94,16 @@ class ReportError(Exception):
 # ---------------------------------------------------------------------------
 # 데이터 로딩
 # ---------------------------------------------------------------------------
+
+def build_template_csv(rows: list[dict], limit: int = 8) -> str:
+    """샘플 CSV 템플릿 텍스트(헤더 + 합성 샘플 행) — 브라우저 JS 템플릿과 같은 규칙."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=REQUIRED_COLUMNS, extrasaction="ignore", lineterminator="\r\n")
+    writer.writeheader()
+    for row in rows[:limit]:
+        writer.writerow(row)
+    return buf.getvalue()
+
 
 def load_rows(path: Path) -> list[dict]:
     if not path.is_file():
@@ -882,6 +897,35 @@ REPORT_JS = r"""
   var printBtn = $("printBtn");
   if (printBtn) printBtn.addEventListener("click", function () { window.print(); });
 
+  // ---------- 샘플 CSV 템플릿 다운로드 (v0.5) ----------
+  function csvCell(v) {
+    var s = String(v === null || v === undefined ? "" : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function buildTemplateCsv(rows, limit) {
+    var out = [REQUIRED.join(",")];
+    rows.slice(0, limit || 8).forEach(function (r) {
+      out.push(REQUIRED.map(function (c) { return csvCell(r[c]); }).join(","));
+    });
+    return out.join("\r\n") + "\r\n";
+  }
+  function downloadText(name, text, mime) {
+    var blob = new Blob(["\ufeff" + text], { type: mime || "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  var templateBtn = $("templateBtn");
+  if (templateBtn) templateBtn.addEventListener("click", function () {
+    downloadText("sample_kpi_template.csv", buildTemplateCsv(initialRows, 8));
+    setStatus("샘플 CSV 템플릿(sample_kpi_template.csv)을 내려받았습니다 — 헤더와 8개 샘플 행이 들어 있어 그대로 다시 업로드해 볼 수 있습니다.", "ok");
+  });
+
   render();
   setStatus("샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 여기로 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.", "");
 })();
@@ -1026,7 +1070,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.4</p>
+    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.5</p>
     <h1>{esc(title)}</h1>
     <p class="sub" id="subline">{esc(data['first_week'])} ~ {esc(data['last_week'])} · {data['n_weeks']}주 · {data['n_regions']}개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
   </div>
@@ -1039,6 +1083,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
         <span>CSV를 여기로 끌어다 놓거나</span>
         <button type="button" class="btn" id="csvPickBtn">CSV 파일 선택</button>
         <button type="button" class="btn ghost" id="resetBtn">샘플로 되돌리기</button>
+        <button type="button" class="btn ghost" id="templateBtn" title="헤더와 합성 샘플 행이 든 CSV를 내려받아 바로 다시 업로드해 볼 수 있습니다">샘플 CSV 템플릿 다운로드</button>
         <button type="button" class="btn ghost" id="printBtn">인쇄 / PDF 저장</button>
         <input type="file" id="csvInput" class="sr-only" accept=".csv,text/csv" aria-label="KPI CSV 파일 선택">
       </div>
@@ -1091,7 +1136,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
   </section>
   {related_demos_nav("g2b-b2b-kpi-template")}
   <footer>
-    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다. CSV 파일 선택 기능은 브라우저 안에서만 동작하며 파일을 어디로도 보내지 않습니다. <strong>인쇄 / PDF 저장</strong> 버튼으로 브라우저 인쇄 대화상자에서 PDF로 내보낼 수 있습니다.</p>
+    <p>본 리포트는 <code>scripts/generate_report.py</code> 가 <code>data/sample_kpi.csv</code> 로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 데이터는 합성 샘플입니다. CSV 파일 선택 기능은 브라우저 안에서만 동작하며 파일을 어디로도 보내지 않습니다. <strong>샘플 CSV 템플릿 다운로드</strong> 버튼으로 헤더와 샘플 행이 든 CSV를 받아 바로 다시 업로드해 볼 수 있고, <strong>인쇄 / PDF 저장</strong> 버튼으로 브라우저 인쇄 대화상자에서 PDF로 내보낼 수 있습니다.</p>
   </footer>
 </main>
 <script id="initialRows" type="application/json">{payload}</script>
