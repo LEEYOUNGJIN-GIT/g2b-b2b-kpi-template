@@ -18,6 +18,8 @@ main{padding:24px 0 48px;display:flex;flex-direction:column;gap:16px}
 .card .label{margin:0;font-size:12px;color:#667085;font-weight:600}
 .card .value{margin:6px 0 2px;font-size:24px;font-weight:700;letter-spacing:-.02em}
 .card .sub{margin:0;font-size:12px;color:#667085}
+.card .sub .pill,.card .sub .wow{margin-left:5px}
+.cards-note{margin:-4px 2px 0;font-size:12px;color:#667085}
 .pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle}
 .pill.good{background:#e7f6ee;color:#067647}
 .pill.warn{background:#fef4e6;color:#b54708}
@@ -55,6 +57,11 @@ footer{margin-top:4px;color:#667085;font-size:12px}
 .chip.active{background:#2f5df5;border-color:#2f5df5;color:#fff}
 .dropzone{margin-left:auto;display:flex;align-items:center;gap:8px;border:1.5px dashed #98a2b3;border-radius:12px;padding:6px 12px;font-size:12.5px;color:#475467;background:#f8faff;transition:background .15s,border-color .15s}
 .dropzone.drag{border-color:#2f5df5;background:#eef3ff}
+.drop-hint{margin:0;font-size:11.5px;color:#667085}
+.drop-overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(47,93,245,.10);border:3px dashed #2f5df5;pointer-events:none}
+.drop-overlay[hidden]{display:none}
+.drop-overlay-box{background:#fff;border:1px solid #2f5df5;border-radius:14px;padding:18px 26px;font-size:16px;font-weight:700;color:#1d3fbf;box-shadow:0 8px 24px rgba(16,24,40,.14)}
+@page{size:A4 portrait;margin:12mm}
 .dropzone button,.btn{border:1px solid #2f5df5;background:#2f5df5;color:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
 .btn.ghost{background:#fff;color:#344054;border-color:#d0d5dd}
 .btn:hover{filter:brightness(1.05)}
@@ -75,13 +82,13 @@ footer{margin-top:4px;color:#667085;font-size:12px}
 .related-demos a[aria-current="page"]{background:#101828;border-color:#101828;color:#fff}
 @media (max-width:480px){.top h1{font-size:22px}.panel{padding:16px 14px}.card .value{font-size:21px}.dropzone{margin-left:0;width:100%;flex-wrap:wrap}}
 @media (max-width:420px){.related-demos{padding:12px}.related-demos .rd-sub{font-size:11.5px}.related-demos a{font-size:11.5px;padding:4px 9px}}
-@media print{body{background:#fff}.top{background:#fff;color:#101828;padding:14px 0 10px;border-bottom:2px solid #101828}.top .eyebrow,.top .sub{color:#475467}.toolbar,.related-demos{display:none!important}.panel,.card{box-shadow:none;border-color:#98a2b3;break-inside:avoid}main{padding:12px 0}.table-wrap{overflow:visible}}
+@media print{body{background:#fff}.top{background:#fff;color:#101828;padding:10px 0 8px;border-bottom:2px solid #101828}.top .eyebrow,.top .sub{color:#475467}.top h1{font-size:20px}.toolbar,.related-demos,.drop-hint,.drop-overlay,#csvStatus,#csvError,.cards-note{display:none!important}.panel,.card{box-shadow:none;border-color:#98a2b3;break-inside:avoid}main{padding:8px 0;gap:8px}.table-wrap{overflow:visible}.cards{grid-template-columns:repeat(4,1fr);gap:8px}.card{padding:9px 11px;border-radius:8px}.card .label{font-size:10.5px}.card .value{font-size:18px;margin:2px 0 0}.card .sub{font-size:10px}.pill,.wow,.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}.panel{padding:12px 14px}.panel h2{font-size:14px;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid}footer{font-size:10px}}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.6</p>
+    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.7</p>
     <h1>주간 KPI·실적 대시보드</h1>
     <p class="sub" id="subline">W41 ~ W52 · 12주 · 4개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
   </div>
@@ -90,10 +97,10 @@ footer{margin-top:4px;color:#667085;font-size:12px}
   <section class="toolbar" aria-label="필터 및 CSV 파일 선택">
     <div class="row-flex" id="regionChips"><span class="tb-label">권역 필터</span><button type="button" class="chip active" data-region="all">전체 (4)</button><button type="button" class="chip" data-region="수도권">수도권</button><button type="button" class="chip" data-region="충청권">충청권</button><button type="button" class="chip" data-region="영남권">영남권</button><button type="button" class="chip" data-region="호남권">호남권</button></div>
     <div class="row-flex">
-      <div class="dropzone" id="dropZone">
-        <span>CSV를 여기로 끌어다 놓거나</span>
+      <div class="dropzone" id="dropZone" data-dropzone="csv">
+        <span>CSV를 여기로 끌어다 놓거나 (페이지 어디에나 드롭 가능)</span>
         <button type="button" class="btn" id="csvPickBtn">CSV 파일 선택</button>
-        <button type="button" class="btn ghost" id="resetBtn">샘플로 되돌리기</button>
+        <button type="button" class="btn ghost" id="resetBtn" title="불러온 CSV를 버리고 초기 샘플(합성) 데이터로 되돌립니다">샘플 데이터로 초기화</button>
         <button type="button" class="btn ghost" id="templateBtn" title="헤더와 합성 샘플 행이 든 CSV를 내려받아 바로 다시 업로드해 볼 수 있습니다">샘플 CSV 템플릿 다운로드</button>
         <button type="button" class="btn ghost" id="exportCsvBtn" title="현재 권역 필터에 표시된 행만 CSV(UTF-8 BOM)로 내보냅니다">결과 CSV 내보내기</button>
         <button type="button" class="btn ghost" id="exportJsonBtn" title="현재 권역 필터의 요약 지표와 행을 JSON으로 내보냅니다">결과 JSON 내보내기</button>
@@ -102,18 +109,20 @@ footer{margin-top:4px;color:#667085;font-size:12px}
       </div>
     </div>
     <p class="status" id="csvStatus">샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.</p>
+    <p class="drop-hint" id="dropHint">.csv 파일을 이 영역 또는 페이지 어디에나 끌어다 놓으면 브라우저 안에서 바로 검증·재집계합니다 (파일은 어디로도 전송되지 않음).</p>
     <div class="csv-error" id="csvError" role="alert" hidden></div>
   </section>
 
     <section class="cards" id="cards">
-      <div class="card"><p class="label">총 매출 실적</p><p class="value">14.7억 원</p><p class="sub">목표 14.6억 원</p></div>
+      <div class="card"><p class="label">총 매출 실적</p><p class="value">14.7억 원</p><p class="sub">목표 14.6억 원 · 목표 대비 <span class="wow up">▲ +0.7%</span></p></div>
       <div class="card"><p class="label">매출 달성률</p><p class="value">100.7%</p><p class="sub">목표 대비 실적<span class="pill good">100.7%</span></p></div>
       <div class="card"><p class="label">전주 대비 매출 (WoW)</p><p class="value">-2.7%</p><p class="sub">직전 주 실적 대비<span class="pill bad">WoW</span></p></div>
-      <div class="card"><p class="label">수량 달성률</p><p class="value">104.0%</p><p class="sub">25,338 / 24,359 units</p></div>
-      <div class="card"><p class="label">예산 집행률</p><p class="value">99.2%</p><p class="sub">2.3억 원 / 2.3억 원</p></div>
-      <div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">93.3%</p><p class="sub">권역별 단순 평균</p></div>
-      <div class="card"><p class="label">기말 재고</p><p class="value">5,243</p><p class="sub">최종 주차 합계 (units)</p></div>
+      <div class="card"><p class="label">수량 달성률</p><p class="value">104.0%</p><p class="sub">25,338 / 24,359 units<span class="pill good">104.0%</span><span class="wow down">▼ -6.2%</span></p></div>
+      <div class="card"><p class="label">예산 집행률</p><p class="value">99.2%</p><p class="sub">2.3억 원 / 2.3억 원<span class="pill good">예산 내</span><span class="wow down">▼ -8.9%p</span></p></div>
+      <div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">93.3%</p><p class="sub">권역별 단순 평균<span class="pill warn">목표 95% 근접</span><span class="wow up">▲ +0.9%p</span></p></div>
+      <div class="card"><p class="label">기말 재고</p><p class="value">5,243</p><p class="sub">최종 주차 합계 (units)<span class="wow flat">▼ -254 units</span></p></div>
     </section>
+    <p class="cards-note" id="cardsNote">배지: 매출·수량 달성률 초록 ≥100% · 주황 95~100% · 빨강 &lt;95% · 예산 집행률 100% 이하는 ‘예산 내’ · OTD 95% 이상 ‘목표 충족’. % / %p / units 배지는 가장 최근 주와 직전 주의 전주 대비 변화입니다.</p>
   <section class="panel">
     <h2>주차별 매출 — 목표 vs 실적</h2>
     <div id="weekChart"><svg viewBox="0 0 960 340" width="100%" role="img" aria-label="주차별 매출 목표 대비 실적 막대 차트" xmlns="http://www.w3.org/2000/svg"><line x1="72" y1="300.0" x2="944" y2="300.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="304.0" text-anchor="end" font-size="11" fill="#667085">0</text><line x1="72" y1="235.0" x2="944" y2="235.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="239.0" text-anchor="end" font-size="11" fill="#667085">3750만</text><line x1="72" y1="170.0" x2="944" y2="170.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="174.0" text-anchor="end" font-size="11" fill="#667085">7500만</text><line x1="72" y1="105.0" x2="944" y2="105.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="109.0" text-anchor="end" font-size="11" fill="#667085">1.125억</text><line x1="72" y1="40.0" x2="944" y2="40.0" stroke="#e4e7ec" stroke-width="1"/><text x="64" y="44.0" text-anchor="end" font-size="11" fill="#667085">1.5억</text><rect x="85.0" y="101.4" width="21.4" height="198.6" rx="3" fill="#2f5df5"/><rect x="110.3" y="115.2" width="21.4" height="184.8" rx="3" fill="#12b76a"/><text x="108.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W41</text><rect x="157.6" y="99.1" width="21.4" height="200.9" rx="3" fill="#2f5df5"/><rect x="183.0" y="112.1" width="21.4" height="187.9" rx="3" fill="#12b76a"/><text x="181.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W42</text><rect x="230.3" y="98.3" width="21.4" height="201.7" rx="3" fill="#2f5df5"/><rect x="255.7" y="99.4" width="21.4" height="200.6" rx="3" fill="#12b76a"/><text x="253.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W43</text><rect x="303.0" y="94.6" width="21.4" height="205.4" rx="3" fill="#2f5df5"/><rect x="328.3" y="107.9" width="21.4" height="192.1" rx="3" fill="#12b76a"/><text x="326.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W44</text><rect x="375.6" y="91.4" width="21.4" height="208.6" rx="3" fill="#2f5df5"/><rect x="401.0" y="93.2" width="21.4" height="206.8" rx="3" fill="#12b76a"/><text x="399.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W45</text><rect x="448.3" y="91.0" width="21.4" height="209.0" rx="3" fill="#2f5df5"/><rect x="473.7" y="87.1" width="21.4" height="212.9" rx="3" fill="#12b76a"/><text x="471.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W46</text><rect x="521.0" y="88.1" width="21.4" height="211.9" rx="3" fill="#2f5df5"/><rect x="546.3" y="89.6" width="21.4" height="210.4" rx="3" fill="#12b76a"/><text x="544.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W47</text><rect x="593.6" y="83.9" width="21.4" height="216.1" rx="3" fill="#2f5df5"/><rect x="619.0" y="79.3" width="21.4" height="220.7" rx="3" fill="#12b76a"/><text x="617.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W48</text><rect x="666.3" y="82.1" width="21.4" height="217.9" rx="3" fill="#2f5df5"/><rect x="691.7" y="71.4" width="21.4" height="228.6" rx="3" fill="#12b76a"/><text x="689.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W49</text><rect x="739.0" y="81.3" width="21.4" height="218.7" rx="3" fill="#2f5df5"/><rect x="764.3" y="74.9" width="21.4" height="225.1" rx="3" fill="#12b76a"/><text x="762.3" y="320" text-anchor="middle" font-size="11" fill="#475467">W50</text><rect x="811.6" y="77.8" width="21.4" height="222.2" rx="3" fill="#2f5df5"/><rect x="837.0" y="56.2" width="21.4" height="243.8" rx="3" fill="#12b76a"/><text x="835.0" y="320" text-anchor="middle" font-size="11" fill="#475467">W51</text><rect x="884.3" y="77.6" width="21.4" height="222.4" rx="3" fill="#2f5df5"/><rect x="909.7" y="62.8" width="21.4" height="237.2" rx="3" fill="#12b76a"/><text x="907.7" y="320" text-anchor="middle" font-size="11" fill="#475467">W52</text><rect x="72" y="10" width="12" height="12" rx="2" fill="#2f5df5"/><text x="90" y="20" font-size="12" fill="#344054">목표</text><rect x="130" y="10" width="12" height="12" rx="2" fill="#12b76a"/><text x="148" y="20" font-size="12" fill="#344054">실적</text></svg></div>
@@ -167,6 +176,7 @@ footer{margin-top:4px;color:#667085;font-size:12px}
   </footer>
 </main>
 <script id="initialRows" type="application/json">[{"week": "W41", "week_start": "2026-10-05", "region": "수도권", "channel": "온라인", "revenue_target_krw": 39740000, "revenue_actual_krw": 38590000, "units_target": 662, "units_sold": 729, "inventory_end_units": 1700, "budget_planned_krw": 6360000, "budget_spent_krw": 5640000, "on_time_delivery_pct": 91.9}, {"week": "W41", "week_start": "2026-10-05", "region": "충청권", "channel": "대리점", "revenue_target_krw": 24900000, "revenue_actual_krw": 23230000, "units_target": 415, "units_sold": 392, "inventory_end_units": 905, "budget_planned_krw": 3980000, "budget_spent_krw": 3780000, "on_time_delivery_pct": 96.2}, {"week": "W41", "week_start": "2026-10-05", "region": "영남권", "channel": "직판", "revenue_target_krw": 29150000, "revenue_actual_krw": 27110000, "units_target": 486, "units_sold": 460, "inventory_end_units": 1163, "budget_planned_krw": 4660000, "budget_spent_krw": 5050000, "on_time_delivery_pct": 95.3}, {"week": "W41", "week_start": "2026-10-05", "region": "호남권", "channel": "온라인", "revenue_target_krw": 20790000, "revenue_actual_krw": 17690000, "units_target": 346, "units_sold": 334, "inventory_end_units": 779, "budget_planned_krw": 3330000, "budget_spent_krw": 3080000, "on_time_delivery_pct": 89.8}, {"week": "W42", "week_start": "2026-10-12", "region": "수도권", "channel": "온라인", "revenue_target_krw": 40760000, "revenue_actual_krw": 40110000, "units_target": 679, "units_sold": 752, "inventory_end_units": 1688, "budget_planned_krw": 6520000, "budget_spent_krw": 7080000, "on_time_delivery_pct": 91.6}, {"week": "W42", "week_start": "2026-10-12", "region": "충청권", "channel": "대리점", "revenue_target_krw": 24720000, "revenue_actual_krw": 21200000, "units_target": 412, "units_sold": 323, "inventory_end_units": 703, "budget_planned_krw": 3960000, "budget_spent_krw": 4070000, "on_time_delivery_pct": 97.4}, {"week": "W42", "week_start": "2026-10-12", "region": "영남권", "channel": "직판", "revenue_target_krw": 29800000, "revenue_actual_krw": 28830000, "units_target": 497, "units_sold": 463, "inventory_end_units": 751, "budget_planned_krw": 4770000, "budget_spent_krw": 4840000, "on_time_delivery_pct": 96.9}, {"week": "W42", "week_start": "2026-10-12", "region": "호남권", "channel": "온라인", "revenue_target_krw": 20600000, "revenue_actual_krw": 18280000, "units_target": 343, "units_sold": 305, "inventory_end_units": 795, "budget_planned_krw": 3300000, "budget_spent_krw": 3360000, "on_time_delivery_pct": 92.2}, {"week": "W43", "week_start": "2026-10-19", "region": "수도권", "channel": "온라인", "revenue_target_krw": 40320000, "revenue_actual_krw": 41750000, "units_target": 672, "units_sold": 755, "inventory_end_units": 1795, "budget_planned_krw": 6450000, "budget_spent_krw": 6230000, "on_time_delivery_pct": 93.3}, {"week": "W43", "week_start": "2026-10-19", "region": "충청권", "channel": "대리점", "revenue_target_krw": 25180000, "revenue_actual_krw": 23470000, "units_target": 420, "units_sold": 432, "inventory_end_units": 877, "budget_planned_krw": 4030000, "budget_spent_krw": 4050000, "on_time_delivery_pct": 91.1}, {"week": "W43", "week_start": "2026-10-19", "region": "영남권", "channel": "직판", "revenue_target_krw": 29590000, "revenue_actual_krw": 31510000, "units_target": 493, "units_sold": 598, "inventory_end_units": 1049, "budget_planned_krw": 4730000, "budget_spent_krw": 4150000, "on_time_delivery_pct": 91.3}, {"week": "W43", "week_start": "2026-10-19", "region": "호남권", "channel": "온라인", "revenue_target_krw": 21270000, "revenue_actual_krw": 19020000, "units_target": 354, "units_sold": 289, "inventory_end_units": 569, "budget_planned_krw": 3400000, "budget_spent_krw": 3380000, "on_time_delivery_pct": 92.3}, {"week": "W44", "week_start": "2026-10-26", "region": "수도권", "channel": "온라인", "revenue_target_krw": 41580000, "revenue_actual_krw": 40810000, "units_target": 693, "units_sold": 783, "inventory_end_units": 1658, "budget_planned_krw": 6650000, "budget_spent_krw": 7350000, "on_time_delivery_pct": 98.5}, {"week": "W44", "week_start": "2026-10-26", "region": "충청권", "channel": "대리점", "revenue_target_krw": 25030000, "revenue_actual_krw": 22150000, "units_target": 417, "units_sold": 375, "inventory_end_units": 660, "budget_planned_krw": 4000000, "budget_spent_krw": 4370000, "on_time_delivery_pct": 97.8}, {"week": "W44", "week_start": "2026-10-26", "region": "영남권", "channel": "직판", "revenue_target_krw": 30280000, "revenue_actual_krw": 29010000, "units_target": 505, "units_sold": 477, "inventory_end_units": 1114, "budget_planned_krw": 4840000, "budget_spent_krw": 5100000, "on_time_delivery_pct": 92.0}, {"week": "W44", "week_start": "2026-10-26", "region": "호남권", "channel": "온라인", "revenue_target_krw": 21620000, "revenue_actual_krw": 18860000, "units_target": 360, "units_sold": 335, "inventory_end_units": 777, "budget_planned_krw": 3460000, "budget_spent_krw": 3550000, "on_time_delivery_pct": 86.3}, {"week": "W45", "week_start": "2026-11-02", "region": "수도권", "channel": "온라인", "revenue_target_krw": 41960000, "revenue_actual_krw": 45100000, "units_target": 699, "units_sold": 773, "inventory_end_units": 1905, "budget_planned_krw": 6710000, "budget_spent_krw": 6340000, "on_time_delivery_pct": 96.7}, {"week": "W45", "week_start": "2026-11-02", "region": "충청권", "channel": "대리점", "revenue_target_krw": 25900000, "revenue_actual_krw": 23990000, "units_target": 432, "units_sold": 451, "inventory_end_units": 1132, "budget_planned_krw": 4140000, "budget_spent_krw": 3590000, "on_time_delivery_pct": 91.2}, {"week": "W45", "week_start": "2026-11-02", "region": "영남권", "channel": "직판", "revenue_target_krw": 30310000, "revenue_actual_krw": 30230000, "units_target": 505, "units_sold": 459, "inventory_end_units": 1089, "budget_planned_krw": 4850000, "budget_spent_krw": 4750000, "on_time_delivery_pct": 93.8}, {"week": "W45", "week_start": "2026-11-02", "region": "호남권", "channel": "온라인", "revenue_target_krw": 22150000, "revenue_actual_krw": 20010000, "units_target": 369, "units_sold": 328, "inventory_end_units": 923, "budget_planned_krw": 3540000, "budget_spent_krw": 3410000, "on_time_delivery_pct": 91.0}, {"week": "W46", "week_start": "2026-11-09", "region": "수도권", "channel": "온라인", "revenue_target_krw": 42190000, "revenue_actual_krw": 44840000, "units_target": 703, "units_sold": 813, "inventory_end_units": 1442, "budget_planned_krw": 6750000, "budget_spent_krw": 7490000, "on_time_delivery_pct": 92.6}, {"week": "W46", "week_start": "2026-11-09", "region": "충청권", "channel": "대리점", "revenue_target_krw": 26110000, "revenue_actual_krw": 24670000, "units_target": 435, "units_sold": 422, "inventory_end_units": 834, "budget_planned_krw": 4180000, "budget_spent_krw": 4280000, "on_time_delivery_pct": 93.8}, {"week": "W46", "week_start": "2026-11-09", "region": "영남권", "channel": "직판", "revenue_target_krw": 30580000, "revenue_actual_krw": 34120000, "units_target": 510, "units_sold": 633, "inventory_end_units": 1073, "budget_planned_krw": 4890000, "budget_spent_krw": 4590000, "on_time_delivery_pct": 94.4}, {"week": "W46", "week_start": "2026-11-09", "region": "호남권", "channel": "온라인", "revenue_target_krw": 21680000, "revenue_actual_krw": 19200000, "units_target": 361, "units_sold": 343, "inventory_end_units": 682, "budget_planned_krw": 3470000, "budget_spent_krw": 3480000, "on_time_delivery_pct": 93.5}, {"week": "W47", "week_start": "2026-11-16", "region": "수도권", "channel": "온라인", "revenue_target_krw": 42070000, "revenue_actual_krw": 43200000, "units_target": 701, "units_sold": 655, "inventory_end_units": 1179, "budget_planned_krw": 6730000, "budget_spent_krw": 7020000, "on_time_delivery_pct": 96.1}, {"week": "W47", "week_start": "2026-11-16", "region": "충청권", "channel": "대리점", "revenue_target_krw": 26050000, "revenue_actual_krw": 26950000, "units_target": 434, "units_sold": 491, "inventory_end_units": 1253, "budget_planned_krw": 4170000, "budget_spent_krw": 3630000, "on_time_delivery_pct": 96.6}, {"week": "W47", "week_start": "2026-11-16", "region": "영남권", "channel": "직판", "revenue_target_krw": 31740000, "revenue_actual_krw": 31630000, "units_target": 529, "units_sold": 557, "inventory_end_units": 1312, "budget_planned_krw": 5080000, "budget_spent_krw": 4940000, "on_time_delivery_pct": 92.7}, {"week": "W47", "week_start": "2026-11-16", "region": "호남권", "channel": "온라인", "revenue_target_krw": 22410000, "revenue_actual_krw": 19610000, "units_target": 374, "units_sold": 359, "inventory_end_units": 1006, "budget_planned_krw": 3590000, "budget_spent_krw": 3400000, "on_time_delivery_pct": 88.3}, {"week": "W48", "week_start": "2026-11-23", "region": "수도권", "channel": "온라인", "revenue_target_krw": 43360000, "revenue_actual_krw": 46390000, "units_target": 723, "units_sold": 875, "inventory_end_units": 1520, "budget_planned_krw": 6940000, "budget_spent_krw": 6430000, "on_time_delivery_pct": 91.5}, {"week": "W48", "week_start": "2026-11-23", "region": "충청권", "channel": "대리점", "revenue_target_krw": 27080000, "revenue_actual_krw": 26070000, "units_target": 451, "units_sold": 499, "inventory_end_units": 855, "budget_planned_krw": 4330000, "budget_spent_krw": 4780000, "on_time_delivery_pct": 93.3}, {"week": "W48", "week_start": "2026-11-23", "region": "영남권", "channel": "직판", "revenue_target_krw": 31340000, "revenue_actual_krw": 31900000, "units_target": 522, "units_sold": 573, "inventory_end_units": 1233, "budget_planned_krw": 5010000, "budget_spent_krw": 5530000, "on_time_delivery_pct": 91.8}, {"week": "W48", "week_start": "2026-11-23", "region": "호남권", "channel": "온라인", "revenue_target_krw": 22900000, "revenue_actual_krw": 22940000, "units_target": 382, "units_sold": 355, "inventory_end_units": 890, "budget_planned_krw": 3660000, "budget_spent_krw": 3300000, "on_time_delivery_pct": 88.0}, {"week": "W49", "week_start": "2026-11-30", "region": "수도권", "channel": "온라인", "revenue_target_krw": 44330000, "revenue_actual_krw": 49450000, "units_target": 739, "units_sold": 771, "inventory_end_units": 1579, "budget_planned_krw": 7090000, "budget_spent_krw": 6600000, "on_time_delivery_pct": 94.0}, {"week": "W49", "week_start": "2026-11-30", "region": "충청권", "channel": "대리점", "revenue_target_krw": 27060000, "revenue_actual_krw": 25750000, "units_target": 451, "units_sold": 494, "inventory_end_units": 1088, "budget_planned_krw": 4330000, "budget_spent_krw": 4710000, "on_time_delivery_pct": 93.4}, {"week": "W49", "week_start": "2026-11-30", "region": "영남권", "channel": "직판", "revenue_target_krw": 31720000, "revenue_actual_krw": 33660000, "units_target": 529, "units_sold": 591, "inventory_end_units": 1041, "budget_planned_krw": 5080000, "budget_spent_krw": 4880000, "on_time_delivery_pct": 91.8}, {"week": "W49", "week_start": "2026-11-30", "region": "호남권", "channel": "온라인", "revenue_target_krw": 22630000, "revenue_actual_krw": 23000000, "units_target": 377, "units_sold": 405, "inventory_end_units": 950, "budget_planned_krw": 3620000, "budget_spent_krw": 3790000, "on_time_delivery_pct": 88.9}, {"week": "W50", "week_start": "2026-12-07", "region": "수도권", "channel": "온라인", "revenue_target_krw": 44100000, "revenue_actual_krw": 49220000, "units_target": 735, "units_sold": 797, "inventory_end_units": 1919, "budget_planned_krw": 7060000, "budget_spent_krw": 7430000, "on_time_delivery_pct": 98.3}, {"week": "W50", "week_start": "2026-12-07", "region": "충청권", "channel": "대리점", "revenue_target_krw": 27250000, "revenue_actual_krw": 25920000, "units_target": 454, "units_sold": 441, "inventory_end_units": 892, "budget_planned_krw": 4360000, "budget_spent_krw": 4660000, "on_time_delivery_pct": 93.1}, {"week": "W50", "week_start": "2026-12-07", "region": "영남권", "channel": "직판", "revenue_target_krw": 31880000, "revenue_actual_krw": 33500000, "units_target": 531, "units_sold": 580, "inventory_end_units": 1071, "budget_planned_krw": 5100000, "budget_spent_krw": 4470000, "on_time_delivery_pct": 92.1}, {"week": "W50", "week_start": "2026-12-07", "region": "호남권", "channel": "온라인", "revenue_target_krw": 22960000, "revenue_actual_krw": 21230000, "units_target": 383, "units_sold": 400, "inventory_end_units": 920, "budget_planned_krw": 3670000, "budget_spent_krw": 3310000, "on_time_delivery_pct": 94.9}, {"week": "W51", "week_start": "2026-12-14", "region": "수도권", "channel": "온라인", "revenue_target_krw": 44640000, "revenue_actual_krw": 50000000, "units_target": 744, "units_sold": 764, "inventory_end_units": 1582, "budget_planned_krw": 7140000, "budget_spent_krw": 7680000, "on_time_delivery_pct": 96.5}, {"week": "W51", "week_start": "2026-12-14", "region": "충청권", "channel": "대리점", "revenue_target_krw": 27580000, "revenue_actual_krw": 29730000, "units_target": 460, "units_sold": 530, "inventory_end_units": 1192, "budget_planned_krw": 4410000, "budget_spent_krw": 4490000, "on_time_delivery_pct": 92.9}, {"week": "W51", "week_start": "2026-12-14", "region": "영남권", "channel": "직판", "revenue_target_krw": 32950000, "revenue_actual_krw": 36720000, "units_target": 549, "units_sold": 565, "inventory_end_units": 1341, "budget_planned_krw": 5270000, "budget_spent_krw": 4860000, "on_time_delivery_pct": 93.6}, {"week": "W51", "week_start": "2026-12-14", "region": "호남권", "channel": "온라인", "revenue_target_krw": 23050000, "revenue_actual_krw": 24180000, "units_target": 384, "units_sold": 448, "inventory_end_units": 1382, "budget_planned_krw": 3690000, "budget_spent_krw": 3850000, "on_time_delivery_pct": 90.6}, {"week": "W52", "week_start": "2026-12-21", "region": "수도권", "channel": "온라인", "revenue_target_krw": 44150000, "revenue_actual_krw": 50470000, "units_target": 736, "units_sold": 803, "inventory_end_units": 2067, "budget_planned_krw": 7060000, "budget_spent_krw": 6920000, "on_time_delivery_pct": 96.6}, {"week": "W52", "week_start": "2026-12-21", "region": "충청권", "channel": "대리점", "revenue_target_krw": 27610000, "revenue_actual_krw": 26770000, "units_target": 460, "units_sold": 447, "inventory_end_units": 845, "budget_planned_krw": 4420000, "budget_spent_krw": 3970000, "on_time_delivery_pct": 94.5}, {"week": "W52", "week_start": "2026-12-21", "region": "영남권", "channel": "직판", "revenue_target_krw": 33330000, "revenue_actual_krw": 38080000, "units_target": 556, "units_sold": 578, "inventory_end_units": 1447, "budget_planned_krw": 5330000, "budget_spent_krw": 4780000, "on_time_delivery_pct": 92.0}, {"week": "W52", "week_start": "2026-12-21", "region": "호남권", "channel": "온라인", "revenue_target_krw": 23200000, "revenue_actual_krw": 21530000, "units_target": 387, "units_sold": 336, "inventory_end_units": 884, "budget_planned_krw": 3710000, "budget_spent_krw": 3400000, "on_time_delivery_pct": 94.1}]</script>
+<div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true"><div class="drop-overlay-box">CSV 파일을 놓으면 바로 불러옵니다 (.csv)</div></div>
 <script>
 (function () {
   "use strict";
@@ -221,6 +231,33 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     var arrow = pp > 0.05 ? "▲" : (pp < -0.05 ? "▼" : "■");
     var sign = pp > 0 ? "+" : "";
     return '<span class="wow ' + cls + '">' + arrow + " " + sign + pp.toFixed(1) + "%p</span>";
+  }
+  // ---------- v0.7: 목표·전주 대비 배지 ----------
+  function pctChangeBadge(v) {
+    if (v === null || v === undefined) return '<span class="wow flat">—</span>';
+    var cls = v > 0.05 ? "up" : (v < -0.05 ? "down" : "flat");
+    var arrow = v > 0.05 ? "▲" : (v < -0.05 ? "▼" : "■");
+    var sign = v > 0 ? "+" : "";
+    return '<span class="wow ' + cls + '">' + arrow + " " + sign + v.toFixed(1) + "%</span>";
+  }
+  function unitsDeltaBadge(v) {
+    if (v === null || v === undefined) return '<span class="wow flat">—</span>';
+    if (v === 0) return '<span class="wow flat">■ 0 units</span>';
+    var arrow = v > 0 ? "▲" : "▼";
+    var sign = v > 0 ? "+" : "";
+    return '<span class="wow flat">' + arrow + " " + sign + Math.round(v).toLocaleString("ko-KR") + " units</span>";
+  }
+  function otdTone(v) { return v >= 95 ? "good" : (v >= 90 ? "warn" : "bad"); }
+  function otdBadge(v) {
+    var tone = otdTone(v);
+    var label = {good: "목표 95% 충족", warn: "목표 95% 근접", bad: "목표 95% 미달"}[tone];
+    return '<span class="pill ' + tone + '">' + label + '</span>';
+  }
+  function budgetTone(rate) { return rate <= 100 ? "good" : (rate <= 105 ? "warn" : "bad"); }
+  function budgetBadge(rate) {
+    var tone = budgetTone(rate);
+    var label = {good: "예산 내", warn: "소폭 초과", bad: "예산 초과"}[tone];
+    return '<span class="pill ' + tone + '">' + label + '</span>';
   }
 
   // ---------- CSV 파싱 (RFC 4180 인용부호 지원) ----------
@@ -334,10 +371,17 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     });
     weekly.forEach(function (w, i) {
       w.ach = pct(w.actual, w.target);
-      if (i === 0) { w.wow_pp = null; w.wow_actual_pct = null; }
-      else {
-        w.wow_pp = w.ach - weekly[i - 1].ach;
-        w.wow_actual_pct = pct(w.actual - weekly[i - 1].actual, weekly[i - 1].actual);
+      if (i === 0) {
+        w.wow_pp = null; w.wow_actual_pct = null; w.wow_units_pct = null;
+        w.wow_otd_pp = null; w.wow_inventory_delta = null; w.wow_budget_pp = null;
+      } else {
+        var prev = weekly[i - 1];
+        w.wow_pp = w.ach - prev.ach;
+        w.wow_actual_pct = pct(w.actual - prev.actual, prev.actual);
+        w.wow_units_pct = pct(w.units_sold - prev.units_sold, prev.units_sold);
+        w.wow_otd_pp = w.otd - prev.otd;
+        w.wow_inventory_delta = w.inventory_end - prev.inventory_end;
+        w.wow_budget_pp = pct(w.budget_spent, w.budget_planned) - pct(prev.budget_spent, prev.budget_planned);
       }
     });
     var regionNames = Object.keys(regionSrc).sort(function (a, b) {
@@ -504,21 +548,23 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     var wow = data.last_actual_wow_pct;
     var wowCls = wow === null ? "neutral" : (wow >= 0 ? "good" : "bad");
     var wowText = wow === null ? "—" : ((wow >= 0 ? "+" : "") + wow.toFixed(1) + "%");
+    var lastW = data.weekly.length ? data.weekly[data.weekly.length - 1] : {};
+    function orNull(v) { return v === undefined ? null : v; }
     $("cards").innerHTML =
       '<div class="card"><p class="label">총 매출 실적</p><p class="value">' + esc(fmtWonCompact(t.actual)) +
-        '</p><p class="sub">목표 ' + esc(fmtWonCompact(t.target)) + "</p></div>" +
+        '</p><p class="sub">목표 ' + esc(fmtWonCompact(t.target)) + " · 목표 대비 " + pctChangeBadge(ach - 100) + "</p></div>" +
       '<div class="card"><p class="label">매출 달성률</p><p class="value">' + ach.toFixed(1) +
         '%</p><p class="sub">목표 대비 실적' + badge(ach) + "</p></div>" +
       '<div class="card"><p class="label">전주 대비 매출 (WoW)</p><p class="value">' + wowText +
         '</p><p class="sub">직전 주 실적 대비<span class="pill ' + wowCls + '">WoW</span></p></div>' +
       '<div class="card"><p class="label">수량 달성률</p><p class="value">' + unitsAch.toFixed(1) +
-        '</p><p class="sub">' + t.units_sold.toLocaleString("ko-KR") + " / " + t.units_target.toLocaleString("ko-KR") + " units</p></div>" +
+        '%</p><p class="sub">' + t.units_sold.toLocaleString("ko-KR") + " / " + t.units_target.toLocaleString("ko-KR") + " units" + badge(unitsAch) + pctChangeBadge(orNull(lastW.wow_units_pct)) + "</p></div>" +
       '<div class="card"><p class="label">예산 집행률</p><p class="value">' + budgetRate.toFixed(1) +
-        '</p><p class="sub">' + esc(fmtWonCompact(t.budget_spent)) + " / " + esc(fmtWonCompact(t.budget_planned)) + "</p></div>" +
+        '%</p><p class="sub">' + esc(fmtWonCompact(t.budget_spent)) + " / " + esc(fmtWonCompact(t.budget_planned)) + budgetBadge(budgetRate) + wowBadge(orNull(lastW.wow_budget_pp)) + "</p></div>" +
       '<div class="card"><p class="label">평균 정시 납품(OTD)</p><p class="value">' + t.otd.toFixed(1) +
-        '%</p><p class="sub">권역별 단순 평균</p></div>' +
+        '%</p><p class="sub">권역별 단순 평균' + otdBadge(t.otd) + wowBadge(orNull(lastW.wow_otd_pp)) + "</p></div>" +
       '<div class="card"><p class="label">기말 재고</p><p class="value">' + t.inventory_end.toLocaleString("ko-KR") +
-        '</p><p class="sub">최종 주차 합계 (units)</p></div>';
+        '</p><p class="sub">최종 주차 합계 (units)' + unitsDeltaBadge(orNull(lastW.wow_inventory_delta)) + "</p></div>";
 
     // 주차별 차트
     var labels = data.weekly.map(function (w) { return w.week; });
@@ -629,7 +675,33 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     csvInput.value = "";
   });
 
+  // ---------- 드래그 앤 드롭 (v0.7: 페이지 어디에나 끌어다 놓기) ----------
   var dz = $("dropZone");
+  var dropOverlay = $("dropOverlay");
+  var dragDepth = 0;
+  function hasFiles(ev) {
+    var dt = ev.dataTransfer;
+    if (!dt) return false;
+    if (dt.types && Array.prototype.indexOf.call(dt.types, "Files") !== -1) return true;
+    return !!(dt.files && dt.files.length);
+  }
+  function showOverlay(show) {
+    if (!dropOverlay) return;
+    if (show) dropOverlay.removeAttribute("hidden"); else dropOverlay.setAttribute("hidden", "");
+  }
+  function readDroppedFile(f) {
+    if (!f) return;
+    if (!/\.csv$/i.test(f.name) && String(f.type || "").indexOf("csv") === -1) {
+      var err = csvError("CSV 파일만 불러올 수 있습니다: " + f.name, null, null,
+        "확장자가 .csv 인 파일을 끌어다 놓아 주세요.");
+      renderCsvError(err);
+      setStatus("CSV 오류: " + f.name + " 은(는) CSV 파일이 아닙니다.", "err");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () { loadCsvText(String(reader.result), f.name); };
+    reader.readAsText(f, "utf-8");
+  }
   ["dragenter", "dragover"].forEach(function (evName) {
     dz.addEventListener(evName, function (ev) { ev.preventDefault(); dz.classList.add("drag"); });
   });
@@ -637,11 +709,28 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     dz.addEventListener(evName, function (ev) { ev.preventDefault(); dz.classList.remove("drag"); });
   });
   dz.addEventListener("drop", function (ev) {
+    dragDepth = 0; showOverlay(false);
     var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-    if (!f) return;
-    var reader = new FileReader();
-    reader.onload = function () { loadCsvText(String(reader.result), f.name); };
-    reader.readAsText(f, "utf-8");
+    if (f) readDroppedFile(f);
+  });
+  window.addEventListener("dragenter", function (ev) {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); dragDepth++; showOverlay(true);
+  });
+  window.addEventListener("dragover", function (ev) {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); showOverlay(true);
+  });
+  window.addEventListener("dragleave", function (ev) {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) showOverlay(false);
+  });
+  window.addEventListener("drop", function (ev) {
+    ev.preventDefault();
+    dragDepth = 0; showOverlay(false);
+    if (dz.contains(ev.target)) return;
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (f) readDroppedFile(f);
   });
 
   $("resetBtn").addEventListener("click", function () {
@@ -650,7 +739,7 @@ footer{margin-top:4px;color:#667085;font-size:12px}
     state.dataset = "샘플(합성) 데이터";
     clearCsvError();
     render();
-    setStatus("샘플 데이터로 되돌렸습니다.", "");
+    setStatus("샘플 데이터로 초기화했습니다 — 샘플(합성) 데이터 48행으로 되돌아왔습니다.", "");
   });
 
   // 인쇄 / PDF 저장 (v0.4) — @media print 에서 툴바·관련 데모 바를 숨긴다

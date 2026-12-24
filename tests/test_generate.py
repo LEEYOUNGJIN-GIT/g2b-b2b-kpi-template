@@ -286,6 +286,82 @@ class TestV06FilteredExportAndCsvErrors(unittest.TestCase):
             self.assertIn("쉼표 없는 숫자", str(ctx2.exception))
 
 
+class TestV07CardBadgesDropOverlayPrint(unittest.TestCase):
+    def setUp(self):
+        self.rows = gr.load_rows(SAMPLE)
+        self.data = gr.aggregate(self.rows)
+        self.doc = gr.render_html(self.data, self.rows)
+
+    def test_weekly_delta_fields(self):
+        weekly = self.data["weekly"]
+        for key in ("wow_units_pct", "wow_otd_pp", "wow_inventory_delta", "wow_budget_pp"):
+            self.assertIsNone(weekly[0][key])
+        last, prev = weekly[-1], weekly[-2]
+        self.assertAlmostEqual(last["wow_units_pct"],
+                               (last["units_sold"] - prev["units_sold"]) / prev["units_sold"] * 100)
+        self.assertAlmostEqual(last["wow_otd_pp"], last["otd"] - prev["otd"])
+        self.assertEqual(last["wow_inventory_delta"], last["inventory_end"] - prev["inventory_end"])
+        self.assertAlmostEqual(last["wow_budget_pp"],
+                               gr.pct(last["budget_spent"], last["budget_planned"]) -
+                               gr.pct(prev["budget_spent"], prev["budget_planned"]))
+
+    def test_v07_markers_and_card_badges(self):
+        for needle in ("v0.7", "목표 대비", "pctChangeBadge", "unitsDeltaBadge", "otdBadge",
+                       "budgetBadge", "wow_units_pct", "wow_otd_pp", "wow_inventory_delta",
+                       "wow_budget_pp", 'id="cardsNote"'):
+            self.assertIn(needle, self.doc)
+        # SSR 카드에 목표 달성률·전주 대비 배지가 실제로 렌더된다
+        self.assertIn("목표 95%", self.doc)
+        self.assertIn("units</span>", self.doc)
+        self.assertIn("예산", self.doc)
+
+    def test_badge_helpers(self):
+        self.assertIn('wow up">▲ +3.2%', gr.pct_change_badge(3.21))
+        self.assertIn('wow down">▼ -1.5%', gr.pct_change_badge(-1.5))
+        self.assertIn('wow flat">■ 0.0%', gr.pct_change_badge(0.0))
+        self.assertIn('wow flat">—</span>', gr.pct_change_badge(None))
+        self.assertIn("+120 units", gr.units_delta_badge(120))
+        self.assertIn("-35 units", gr.units_delta_badge(-35))
+        self.assertIn("0 units", gr.units_delta_badge(0))
+        self.assertIn("—</span>", gr.units_delta_badge(None))
+        self.assertEqual(gr.otd_tone(95.0), "good")
+        self.assertEqual(gr.otd_tone(94.9), "warn")
+        self.assertEqual(gr.otd_tone(89.9), "bad")
+        self.assertEqual(gr.budget_tone(100.0), "good")
+        self.assertEqual(gr.budget_tone(101.0), "warn")
+        self.assertEqual(gr.budget_tone(106.0), "bad")
+        self.assertIn("예산 내", gr.budget_badge(99.2))
+        self.assertIn("예산 초과", gr.budget_badge(120.0))
+        self.assertIn("목표 95% 충족", gr.otd_badge(96.0))
+        self.assertIn("목표 95% 미달", gr.otd_badge(80.0))
+
+    def test_drop_overlay_fullpage_and_reset_label(self):
+        for needle in ('id="dropOverlay"', "drop-overlay-box", "hasFiles", "readDroppedFile",
+                       'window.addEventListener("dragenter"', 'window.addEventListener("drop"',
+                       "샘플 데이터로 초기화", "drop-hint", 'data-dropzone="csv"',
+                       "CSV 파일만 불러올 수 있습니다"):
+            self.assertIn(needle, self.doc)
+        self.assertNotIn("샘플로 되돌리기", self.doc)
+
+    def test_print_card_layout(self):
+        self.assertIn("@page{size:A4 portrait", self.doc)
+        m = re.search(r"@media print\{(.*)", self.doc)
+        self.assertIsNotNone(m)
+        block = m.group(1)
+        for needle in (".cards{grid-template-columns:repeat(4,1fr)", "print-color-adjust:exact",
+                       "thead{display:table-header-group}", ".drop-hint,.drop-overlay",
+                       ".card .value{font-size:18px"):
+            self.assertIn(needle, block)
+
+    def test_client_render_keeps_v07_badges(self):
+        for needle in ("pctChangeBadge(ach - 100)", "budgetBadge(budgetRate)", "otdBadge(t.otd)",
+                       "unitsDeltaBadge(orNull(lastW.wow_inventory_delta))",
+                       "pctChangeBadge(orNull(lastW.wow_units_pct))",
+                       "wowBadge(orNull(lastW.wow_otd_pp))",
+                       "wowBadge(orNull(lastW.wow_budget_pp))"):
+            self.assertIn(needle, self.doc)
+
+
 class TestCLI(unittest.TestCase):
     def test_end_to_end_writes_file(self):
         with tempfile.TemporaryDirectory() as td:
