@@ -234,6 +234,58 @@ class TestV05TemplateDownload(unittest.TestCase):
         self.assertIsNotNone(agg["last_actual_wow_pct"])
 
 
+class TestV06FilteredExportAndCsvErrors(unittest.TestCase):
+    def setUp(self):
+        self.rows = gr.load_rows(SAMPLE)
+        self.data = gr.aggregate(self.rows)
+        self.doc = gr.render_html(self.data, self.rows)
+
+    def test_export_buttons_and_v06_js_present(self):
+        for needle in ('id="exportCsvBtn"', 'id="exportJsonBtn"', "결과 CSV 내보내기",
+                       "결과 JSON 내보내기", "currentFilteredRows", "buildResultCsv",
+                       "buildResultJson", "kpi_result_", 'id="csvError"', "role=\"alert\"",
+                       "csvError(", "renderCsvError", "clearCsvError", "err.hint",
+                       "기존 데이터는 그대로 유지합니다", "받은 헤더", "쉼표 없는 숫자",
+                       "v0.6"):
+            self.assertIn(needle, self.doc)
+
+    def test_filter_rows_matches_region_selection(self):
+        self.assertEqual(len(gr.filter_rows(self.rows, "all")), 48)
+        one = gr.filter_rows(self.rows, "수도권")
+        self.assertEqual(len(one), 12)
+        self.assertTrue(all(r["region"] == "수도권" for r in one))
+        self.assertEqual(gr.filter_rows(self.rows, "없는권역"), [])
+
+    def test_result_csv_roundtrips_through_loader(self):
+        one = gr.filter_rows(self.rows, "영남권")
+        text = gr.rows_to_result_csv(one)
+        self.assertEqual(text.splitlines()[0], ",".join(gr.REQUIRED_COLUMNS))
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "filtered.csv"
+            p.write_text("\ufeff" + text, encoding="utf-8")
+            loaded = gr.load_rows(p)
+        self.assertEqual(len(loaded), len(one))
+        self.assertEqual(loaded[0], one[0])
+        self.assertEqual(loaded[-1], one[-1])
+        agg = gr.aggregate(loaded)
+        self.assertEqual(agg["n_regions"], 1)
+
+    def test_python_loader_errors_include_header_and_numeric_hint(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "bad.csv"
+            header = [c for c in gr.REQUIRED_COLUMNS if c != "region"]
+            _write_csv(p, [_row()], header=header)
+            with self.assertRaises(gr.ReportError) as ctx:
+                gr.load_rows(p)
+            self.assertIn("받은 헤더", str(ctx.exception))
+            self.assertIn("필요 컬럼", str(ctx.exception))
+            p2 = Path(td) / "bad2.csv"
+            _write_csv(p2, [_row(revenue_actual_krw="abc")])
+            with self.assertRaises(gr.ReportError) as ctx2:
+                gr.load_rows(p2)
+            self.assertIn("쉼표 없는 숫자", str(ctx2.exception))
+
+
 class TestCLI(unittest.TestCase):
     def test_end_to_end_writes_file(self):
         with tempfile.TemporaryDirectory() as td:

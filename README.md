@@ -33,11 +33,20 @@
 | **샘플 CSV 템플릿 다운로드** | 툴바의 `샘플 CSV 템플릿 다운로드` 버튼이 헤더 + 합성 샘플 행(2주 × 4권역 = 8행)을 브라우저 안에서 바로 `sample_kpi_template.csv` 로 만들어 내려받습니다. 받은 파일을 그대로 `CSV 파일 선택`/드래그&드롭에 다시 올리면 즉시 검증·재집계됩니다 |
 | **테스트** | `python3 -m unittest discover -s tests` — 22개 테스트 (v0.5 템플릿 다운로드 3개 포함) |
 
+### v0.6 — 필터 결과 내보내기 + 친절한 CSV 오류 안내
+
+| 기능 | 설명 |
+|---|---|
+| **현재 필터 결과 CSV 내보내기** | `결과 CSV 내보내기` 버튼이 현재 선택한 권역 필터(또는 전체)의 행만 `kpi_result_<권역|all>_<시각>.csv` 로 내려받습니다 (UTF-8 BOM — Excel에서 바로 열림) |
+| **현재 필터 결과 JSON 내보내기** | `결과 JSON 내보내기` 버튼이 같은 필터의 요약 지표(`summary`)와 행(`rows`)을 `kpi_result_….json` 으로 내려받습니다 |
+| **잘못된 CSV 업로드 안내 강화** | 헤더만 있고 데이터가 없는 경우 · 세미콜론 구분 · 필수 컬럼 누락(누락 컬럼명 + 받은 헤더 + 필요 12개 컬럼) · 숫자가 아닌 값(해당 행 번호 · 컬럼명 · 고치는 예시)을 오류 상자(`#csvError`)에 짚어 주고, 기존 데이터는 그대로 유지합니다 |
+| **테스트** | `python3 -m unittest discover -s tests` — 26개 테스트 (v0.6 필터 내보내기·CSV 오류 안내 4개 포함) |
+
 **빠른 시작** — 표준 라이브러리만 사용, 설치할 것 없음:
 
 ```bash
 python3 scripts/generate_report.py                # data/sample_kpi.csv → docs/index.html
-python3 -m unittest discover -s tests             # 22개 테스트
+python3 -m unittest discover -s tests             # 26개 테스트
 ```
 
 ---

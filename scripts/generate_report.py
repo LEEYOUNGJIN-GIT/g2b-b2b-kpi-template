@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.5.
+"""G2B·B2B 주간 KPI 대시보드 생성기 (표준 라이브러리만 사용) — v0.6.
 
 `data/sample_kpi.csv` 를 읽어 `docs/index.html` 대시보드를 생성한다.
 외부 패키지·네트워크 접근 없이 동작한다.
@@ -18,6 +18,10 @@ v0.4 추가
 v0.5 추가
   · 샘플 CSV 템플릿 다운로드 버튼 — 헤더와 합성 샘플 행(2주×4권역=8행)을
     브라우저에서 바로 CSV로 만들어 내려받고, 그대로 다시 업로드해 검증할 수 있다
+
+v0.6 추가
+  · 현재 권역 필터 결과를 CSV/JSON 파일로 내려받기 (결과 CSV 내보내기 · 결과 JSON 내보내기)
+  · 잘못된 CSV 업로드 시 행·컬럼·받은 헤더를 짚어 주는 친절한 오류 안내 상자
 
 사용 예:
     python3 scripts/generate_report.py
@@ -95,6 +99,23 @@ class ReportError(Exception):
 # 데이터 로딩
 # ---------------------------------------------------------------------------
 
+def filter_rows(rows: list[dict], region: str = "all") -> list[dict]:
+    """권역 필터 적용 — 브라우저의 currentFilteredRows() 와 같은 규칙."""
+    if not region or region == "all":
+        return list(rows)
+    return [r for r in rows if r["region"] == region]
+
+
+def rows_to_result_csv(rows: list[dict]) -> str:
+    """필터된 행을 REQUIRED_COLUMNS 순서의 CSV 텍스트로 내보낸다 (UTF-8 BOM은 저장 시)."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=REQUIRED_COLUMNS, extrasaction="ignore", lineterminator="\r\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: row.get(k, "") for k in REQUIRED_COLUMNS})
+    return buf.getvalue()
+
+
 def build_template_csv(rows: list[dict], limit: int = 8) -> str:
     """샘플 CSV 템플릿 텍스트(헤더 + 합성 샘플 행) — 브라우저 JS 템플릿과 같은 규칙."""
     buf = io.StringIO()
@@ -116,6 +137,7 @@ def load_rows(path: Path) -> list[dict]:
             if missing:
                 raise ReportError(
                     f"CSV에 필요한 컬럼이 없습니다: {', '.join(missing)}\n"
+                    f"받은 헤더: {', '.join(fieldnames) or '(없음)'}\n"
                     f"필요 컬럼: {', '.join(REQUIRED_COLUMNS)}"
                 )
             rows: list[dict] = []
@@ -128,14 +150,16 @@ def load_rows(path: Path) -> list[dict]:
                         row[col] = int(float(row[col].replace(",", "")))
                     except ValueError as exc:
                         raise ReportError(
-                            f"{path.name} {line_no}행: '{col}' 값이 숫자가 아닙니다: {raw.get(col)!r}"
+                            f"{path.name} {line_no}행: '{col}' 값이 숫자가 아닙니다: {raw.get(col)!r} "
+                            "— 쉼표 없는 숫자(예: 1000000)로 적어 주세요."
                         ) from exc
                 for col in FLOAT_COLUMNS:
                     try:
                         row[col] = float(row[col].replace(",", ""))
                     except ValueError as exc:
                         raise ReportError(
-                            f"{path.name} {line_no}행: '{col}' 값이 숫자가 아닙니다: {raw.get(col)!r}"
+                            f"{path.name} {line_no}행: '{col}' 값이 숫자가 아닙니다: {raw.get(col)!r} "
+                            "— 0~100 사이 숫자(예: 95.5)로 적어 주세요."
                         ) from exc
                 rows.append(row)
     except OSError as exc:
@@ -437,6 +461,10 @@ footer{margin-top:4px;color:#667085;font-size:12px}
 .status{margin:0;font-size:12px;color:#667085}
 .status.err{color:#b42318;font-weight:600}
 .status.ok{color:#067647;font-weight:600}
+.csv-error{margin:8px 0 0;padding:10px 12px;border:1px solid #fecdca;background:#fffbfa;border-radius:10px;font-size:12.5px;color:#b42318}
+.csv-error[hidden]{display:none}
+.csv-error ul{margin:4px 0 0;padding-left:18px}
+.csv-error .hint{color:#667085;font-weight:500}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .related-demos{margin:4px 0 0;padding:14px 16px;border:1px solid #e4e7ec;border-radius:14px;background:#fff}
 .related-demos .rd-title{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085}
@@ -529,26 +557,43 @@ REPORT_JS = r"""
     return rows.filter(function (r) { return r.length > 1 || (r.length === 1 && r[0].trim() !== ""); });
   }
 
+  function csvError(message, row, col, hint) {
+    var err = new Error(message);
+    err.row = row || null; err.col = col || null; err.hint = hint || "";
+    return err;
+  }
   function rowsFromCsv(text) {
     var table = parseCsv(text);
-    if (table.length < 2) throw new Error("CSV에 헤더와 데이터 행이 필요합니다.");
+    if (!table.length) {
+      throw csvError("CSV가 비어 있습니다.", null, null, "1행에 헤더(12개 컬럼), 2행부터 데이터를 넣어 주세요. 헤더와 예시 행은 ‘샘플 CSV 템플릿 다운로드’로 받을 수 있습니다.");
+    }
     var header = table[0].map(function (h) { return h.trim(); });
+    if (header.length === 1 && header[0].indexOf(";") !== -1) {
+      throw csvError("헤더가 세미콜론(;)으로 구분되어 있습니다.", 1, null, "쉼표(,)로 구분된 CSV로 저장한 뒤 다시 올려 주세요.");
+    }
+    if (table.length < 2) {
+      throw csvError("헤더 행만 있고 데이터 행이 없습니다.", 1, null, "2행부터 최소 1건의 주차 데이터를 채워 주세요.");
+    }
     var missing = REQUIRED.filter(function (c) { return header.indexOf(c) === -1; });
-    if (missing.length) throw new Error("필수 컬럼 누락: " + missing.join(", "));
+    if (missing.length) {
+      throw csvError("필수 컬럼 " + missing.length + "개가 없습니다: " + missing.join(", "), 1, missing.join(", "),
+        "받은 헤더: " + header.join(", ") + " — 필요한 12개 컬럼: " + REQUIRED.join(", "));
+    }
     var idx = {};
     REQUIRED.forEach(function (c) { idx[c] = header.indexOf(c); });
-    var out = [], lines = [];
+    var out = [], lines = [], skipped = [];
     for (var r = 1; r < table.length; r++) {
       var raw = table[r];
       var week = (raw[idx.week] || "").trim();
-      if (!week) continue;
+      if (!week) { skipped.push(r + 1); continue; }
       var row = {};
       REQUIRED.forEach(function (c) { row[c] = (raw[idx[c]] || "").trim(); });
       for (var a = 0; a < INT_COLS.length; a++) {
         var col = INT_COLS[a];
         var num = Number(row[col].replace(/,/g, ""));
         if (!isFinite(num) || row[col] === "") {
-          throw new Error((r + 1) + "행 '" + col + "' 값이 숫자가 아닙니다: " + row[col]);
+          throw csvError((r + 1) + "행 '" + col + "' 값이 숫자가 아닙니다: '" + row[col] + "'", r + 1, col,
+            "쉼표 없는 숫자(예: 1000000 · 1,000,000도 허용)로 적어 주세요. 컬럼 순서가 템플릿과 같은지도 확인하세요.");
         }
         row[col] = Math.round(num);
       }
@@ -556,14 +601,17 @@ REPORT_JS = r"""
         var fc = FLOAT_COLS[b];
         var fn = Number(row[fc].replace(/,/g, ""));
         if (!isFinite(fn) || row[fc] === "") {
-          throw new Error((r + 1) + "행 '" + fc + "' 값이 숫자가 아닙니다: " + row[fc]);
+          throw csvError((r + 1) + "행 '" + fc + "' 값이 숫자가 아닙니다: '" + row[fc] + "'", r + 1, fc,
+            "0~100 사이 숫자(예: 95.5)로 적어 주세요.");
         }
         row[fc] = fn;
       }
       out.push(row);
       lines.push(r);
     }
-    if (!out.length) throw new Error("CSV에 데이터 행이 없습니다.");
+    if (!out.length) {
+      throw csvError("CSV에 데이터 행이 없습니다.", null, "week", "week 값이 비어 있지 않은 행이 최소 1건 필요합니다.");
+    }
     return out;
   }
 
@@ -846,15 +894,37 @@ REPORT_JS = r"""
     el.className = "status" + (cls ? " " + cls : "");
   }
 
+  function clearCsvError() {
+    var box = $("csvError");
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = "";
+  }
+
+  function renderCsvError(err) {
+    var box = $("csvError");
+    if (!box) return;
+    var where = [];
+    if (err && err.row) where.push("행: " + err.row + "행");
+    if (err && err.col) where.push("컬럼: " + err.col);
+    box.innerHTML = "<strong>CSV를 불러오지 못했습니다 — 기존 데이터는 그대로 유지합니다.</strong>" +
+      "<ul><li>" + esc(err && err.message ? err.message : err) + "</li>" +
+      (where.length ? "<li>" + esc(where.join(" · ")) + "</li>" : "") +
+      (err && err.hint ? "<li class='hint'>" + esc(err.hint) + "</li>" : "") + "</ul>";
+    box.hidden = false;
+  }
+
   function loadCsvText(text, name) {
     try {
       var rows = rowsFromCsv(text);
       state.rows = rows;
       state.region = "all";
       state.dataset = name + " (" + rows.length + "행)";
+      clearCsvError();
       render();
       setStatus("불러옴: " + name + " — " + rows.length + "행을 브라우저에서 다시 집계했습니다 (업로드 없음).", "ok");
     } catch (err) {
+      renderCsvError(err);
       setStatus("CSV 오류: " + (err && err.message ? err.message : err), "err");
     }
   }
@@ -889,6 +959,7 @@ REPORT_JS = r"""
     state.rows = initialRows;
     state.region = "all";
     state.dataset = "샘플(합성) 데이터";
+    clearCsvError();
     render();
     setStatus("샘플 데이터로 되돌렸습니다.", "");
   });
@@ -909,8 +980,8 @@ REPORT_JS = r"""
     });
     return out.join("\r\n") + "\r\n";
   }
-  function downloadText(name, text, mime) {
-    var blob = new Blob(["\ufeff" + text], { type: mime || "text/csv;charset=utf-8" });
+  function downloadText(name, text, mime, omitBom) {
+    var blob = new Blob([omitBom ? text : "\ufeff" + text], { type: mime || "text/csv;charset=utf-8" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
@@ -924,6 +995,52 @@ REPORT_JS = r"""
   if (templateBtn) templateBtn.addEventListener("click", function () {
     downloadText("sample_kpi_template.csv", buildTemplateCsv(initialRows, 8));
     setStatus("샘플 CSV 템플릿(sample_kpi_template.csv)을 내려받았습니다 — 헤더와 8개 샘플 행이 들어 있어 그대로 다시 업로드해 볼 수 있습니다.", "ok");
+  });
+
+  // ---------- v0.6: 현재 필터 결과 CSV/JSON 내보내기 ----------
+  function currentFilteredRows() {
+    if (state.region === "all") return state.rows.slice();
+    return state.rows.filter(function (r) { return r.region === state.region; });
+  }
+  function buildResultCsv(rows) {
+    var out = [REQUIRED.join(",")];
+    rows.forEach(function (r) {
+      out.push(REQUIRED.map(function (c) { return csvCell(r[c]); }).join(","));
+    });
+    return out.join("\r\n") + "\r\n";
+  }
+  function buildResultJson(rows) {
+    return JSON.stringify({
+      exported_at: new Date().toISOString(),
+      dataset: state.dataset,
+      filter: { region: state.region },
+      row_count: rows.length,
+      summary: aggregate(rows),
+      rows: rows
+    }, null, 2) + "\n";
+  }
+  function exportStamp() {
+    var d = new Date();
+    function p(n) { return n < 10 ? "0" + n : String(n); }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes());
+  }
+  function exportBaseName() {
+    var tag = state.region === "all" ? "all" : String(state.region).replace(/\s+/g, "_");
+    return "kpi_result_" + tag + "_" + exportStamp();
+  }
+  var exportCsvBtn = $("exportCsvBtn");
+  if (exportCsvBtn) exportCsvBtn.addEventListener("click", function () {
+    var rows = currentFilteredRows();
+    var name = exportBaseName() + ".csv";
+    downloadText(name, buildResultCsv(rows), "text/csv;charset=utf-8");
+    setStatus("현재 필터 결과 " + rows.length + "행을 " + name + " 로 내보냈습니다 (UTF-8 BOM — Excel에서 바로 열립니다).", "ok");
+  });
+  var exportJsonBtn = $("exportJsonBtn");
+  if (exportJsonBtn) exportJsonBtn.addEventListener("click", function () {
+    var rows = currentFilteredRows();
+    var name = exportBaseName() + ".json";
+    downloadText(name, buildResultJson(rows), "application/json;charset=utf-8", true);
+    setStatus("현재 필터 결과 " + rows.length + "행과 요약 지표를 " + name + " 로 내보냈습니다.", "ok");
   });
 
   render();
@@ -1070,7 +1187,7 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.5</p>
+    <p class="eyebrow">G2B · B2B Weekly KPI Template · v0.6</p>
     <h1>{esc(title)}</h1>
     <p class="sub" id="subline">{esc(data['first_week'])} ~ {esc(data['last_week'])} · {data['n_weeks']}주 · {data['n_regions']}개 권역 · <span class="tag">샘플(합성) 데이터</span></p>
   </div>
@@ -1084,11 +1201,14 @@ def render_html(data: dict, rows: list[dict], title: str = "주간 KPI·실적 �
         <button type="button" class="btn" id="csvPickBtn">CSV 파일 선택</button>
         <button type="button" class="btn ghost" id="resetBtn">샘플로 되돌리기</button>
         <button type="button" class="btn ghost" id="templateBtn" title="헤더와 합성 샘플 행이 든 CSV를 내려받아 바로 다시 업로드해 볼 수 있습니다">샘플 CSV 템플릿 다운로드</button>
+        <button type="button" class="btn ghost" id="exportCsvBtn" title="현재 권역 필터에 표시된 행만 CSV(UTF-8 BOM)로 내보냅니다">결과 CSV 내보내기</button>
+        <button type="button" class="btn ghost" id="exportJsonBtn" title="현재 권역 필터의 요약 지표와 행을 JSON으로 내보냅니다">결과 JSON 내보내기</button>
         <button type="button" class="btn ghost" id="printBtn">인쇄 / PDF 저장</button>
         <input type="file" id="csvInput" class="sr-only" accept=".csv,text/csv" aria-label="KPI CSV 파일 선택">
       </div>
     </div>
     <p class="status" id="csvStatus">샘플 데이터 표시 중 — 같은 컬럼의 CSV를 선택하거나 끌어다 놓으면 업로드 없이 바로 다시 집계합니다.</p>
+    <div class="csv-error" id="csvError" role="alert" hidden></div>
   </section>
 {cards}
   <section class="panel">
