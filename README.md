@@ -5,6 +5,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-2f5df5)](https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
+![Tests](https://img.shields.io/badge/tests-unittest%2032%20passing-12b76a)
 
 **라이브 데모** → <https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/>
 *(GitHub Pages — `main` 브랜치 `/docs` 폴더에서 자동 배포. `python3 scripts/generate_report.py` 로 `docs/index.html` 을 다시 만들고 커밋하면 사이트에 반영됩니다.)*
@@ -209,5 +210,6 @@ g2b-b2b-kpi-template/
 
 ## 라이선스 / 주의
 
+- MIT License — [LICENSE](LICENSE)
 - 샘플 데이터는 전부 합성이며, 실존 인물·기업·계좌·세금 정보를 담고 있지 않습니다.
 - 표준 라이브러리만 사용하므로 상업적 활용·수정·재배포에 제약이 없습니다.
